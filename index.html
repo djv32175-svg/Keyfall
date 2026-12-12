@@ -571,7 +571,7 @@ function padUI(){const b=bpmFromTaps();$('#bpm').textContent=taps.length>=2?Math
 $('#pad').addEventListener('pointerdown',e=>{e.preventDefault();const t=now()/1000;if(taps.length&&t-taps[taps.length-1]>2)taps=[];taps.push(t);const p=$('#pad');p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),80);padUI()});
 $('#padReset').addEventListener('click',()=>{taps=[];padUI()});
 /* ---------- Spotify ---------- */
-const SP_ID='';
+const SP_ID='0fe8059efee6470f94069b4472961b26';
 const SP_REDIRECT=location.origin+location.pathname;
 const SP_SCOPES='user-read-playback-state user-modify-playback-state user-read-currently-playing';
 class SpErr extends Error{constructor(code,msg){super(msg);this.code=code}}
