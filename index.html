@@ -47,6 +47,7 @@ button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{out
 .art{width:100%;max-height:40vh;display:block}
 .pill{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700}
 </style>
+<main id="home">
 <header class="wrap hero">
   <div>
     <h1>Key<span>fall</span></h1>
@@ -152,9 +153,10 @@ button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{out
   </div>
   <p class="foot">The built-in songs are public-domain melodies played by Keyfall's own piano. Scores and history stay on this phone. Song tempos come from ReccoBeats and Deezer when Spotify songs are played.</p>
 </section>
+</main>
 
 <style>
-.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:18px 18px 40px}
+.sheet{min-height:100vh;min-height:100dvh;background:var(--bg);padding:18px 18px 40px}
 .sheet .in{max-width:480px;margin:auto;display:grid;gap:16px}
 .back{justify-self:start;min-height:44px;padding:0 4px;font-weight:700;color:var(--soft)}
 .cover{width:min(240px,62vw);aspect-ratio:1/1;border-radius:18px;object-fit:cover;justify-self:center;background:#1b1b1f;display:grid;place-items:center}
@@ -396,7 +398,7 @@ function add(r,len,m){S.tiles.push({r,len,hold:len>=2,lane:pickLane(r),m:m||null
 function appendLoop(){let r=S.genEnd;for(const n of S.song.seq){add(r,n.d,n.m);r+=n.d}S.genEnd=r}
 
 function showGame(){
-  closeSheets();$('#game').hidden=false;document.body.style.overflow='hidden';
+  closeSheets();showView('game');
   ['#ready','#pause','#result'].forEach(s=>$(s).hidden=true);
   $('#nudge').hidden=S.mode!=='along';
   requestAnimationFrame(resize);hud();
@@ -513,7 +515,7 @@ function restart(){
   if(!S||busyOn)return;cdRun++;$('#count').hidden=true;$('#result').hidden=true;$('#pause').hidden=true;$('#rErr').hidden=true;
   if(S.mode==='song')startSong(S.cfg.song,S.tier);else if(S.mode==='file')startFile(S.raw,S.fileName,S.tier);else if(S.sp)spStart(S.sp,S.tier);else startAlong(Object.assign({},S.cfg,{tier:S.tier}));
 }
-function quit(){cdRun++;navGen++;$('#count').hidden=true;$('#rErr').hidden=true;stopPoll();if(S&&S.mode==='file')fileStop();if(S&&S.sp)spRelease();S=null;$('#game').hidden=true;document.body.style.overflow=''}
+function quit(){cdRun++;navGen++;$('#count').hidden=true;$('#rErr').hidden=true;stopPoll();if(S&&S.mode==='file')fileStop();if(S&&S.sp)spRelease();S=null;showView('home')}
 function pause(fromSpotify){
   if(!S||S.over||!S.started||S.paused||S.cont)return;S.paused=true;blip();
   if(S.mode==='file'){S.offset=Math.max(0,ac.currentTime-S.t0-1.5);fileStop()}
@@ -529,7 +531,7 @@ function tap(x,y,id){
   for(const t of S.tiles){
     if(t.hit)continue;const b=by(t),top=b-t.len*rowH;
     if(b<0)break;if(top>H)continue;vis=true;
-    if(t.lane===lane&&y>=top-28&&y<=b+40&&(!best||t.r<best.r))best=t;
+    if(t.lane===lane&&y>=top-44&&y<=b+44&&(!best||t.r<best.r))best=t;
   }
   if(!S.started){if(S.mode==='song'&&best&&best===S.startTile){S.started=true;hit(best,id)}return}
   S.fx.push({x,y,at:now()});
@@ -941,7 +943,15 @@ function stopPreview(silent){
   if(prevOn&&PRE&&PRE.k==='sp'&&!silent)spRelease();
   prevOn=false;$('#prevBtn').textContent='▶ Play preview';
 }
-function closeSheets(){stopPreview(true);$('#pre').hidden=true;$('#along').hidden=true}
+function closeSheets(){stopPreview(true)}
+/* one screen at a time: home, song screen, play-along, or game. Nothing floats over a scrolled page, so taps land where you see them */
+let homeY=0,view='home';
+function showView(v){
+  if(view==='home'&&v!=='home')homeY=window.scrollY;
+  $('#home').hidden=v!=='home';$('#pre').hidden=v!=='pre';$('#along').hidden=v!=='along';$('#game').hidden=v!=='game';
+  document.body.style.overflow=v==='game'?'hidden':'';view=v;
+  window.scrollTo(0,v==='home'?homeY:0);requestAnimationFrame(()=>window.scrollTo(0,v==='home'?homeY:0));
+}
 $('#prevBtn').addEventListener('click',async()=>{
   if(!PRE)return;ensureAudio();
   if(prevOn){stopPreview();return}
@@ -980,9 +990,9 @@ function openPre(item){
     });
   }
   $('#preChips').innerHTML=chips.map(c=>`<span>${esc(c)}</span>`).join('');
-  $('#pre').hidden=false;$('#pre').scrollTop=0;
+  showView('pre');
 }
-$('#preBack').addEventListener('click',()=>{navGen++;stopPreview();closeSheets();PRE=null;spRelease()});
+$('#preBack').addEventListener('click',()=>{navGen++;stopPreview();closeSheets();PRE=null;spRelease();showView('home')});
 $('#preLv').addEventListener('click',e=>{
   const b=e.target.closest('[data-t]');if(!b||!PRE||busyOn)return;const tier=b.dataset.t;store.tier=tier;save();stopPreview(true);
   if(PRE.k==='song')startSong(PRE.i,tier);
@@ -1016,9 +1026,9 @@ function openAlong(tr,tier){
   if(tr){$('#padHint').textContent='Tap on the beat (0/4)';
     if(!sameTrack(spSt,tr))spPlay(tr,0).then(()=>{spOwn=true}).catch(err=>spMsg(spErrText(err),'#alongErr'));
     clearInterval(alongPollT);const poll=()=>spNow().then(st=>{if(st)spSt=st}).catch(()=>{});setTimeout(poll,800);alongPollT=setInterval(poll,2500)}
-  $('#along').hidden=false;
+  showView('along');
 }
-function closeAlong(){clearInterval(alongPollT);$('#along').hidden=true}
+function closeAlong(){clearInterval(alongPollT);showView('home')}
 $('#pad').addEventListener('pointerdown',e=>{e.preventDefault();const t=now()/1000;if(taps.length&&t-taps[taps.length-1]>2)taps=[];taps.push(t);const p=$('#pad');p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),80);padUI()});
 $('#padReset').addEventListener('click',()=>{taps=[];padUI()});
 $('#alongBtn').addEventListener('click',()=>openAlong(null));
