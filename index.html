@@ -112,6 +112,18 @@ button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(-
 .card.dark .btn.alt{background:var(--ivory);color:#0d0d0f}
 .note{color:var(--soft);font-size:13px;margin-top:18px}
 #file{position:absolute;width:1px;height:1px;opacity:0}
+.ghost.wide{padding:0 16px;color:var(--ink)}
+.err{color:#ff8a80!important;opacity:1!important}
+.sbox{display:flex;gap:8px;margin-bottom:10px}
+.sbox input{flex:1;min-height:48px;border-radius:999px;border:1px solid #3a3a40;background:#0d0d0f;color:var(--ink);font:16px "DM Sans",sans-serif;padding:0 16px}
+.splist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.splist button{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:6px;border-radius:12px;background:#0d0d0f}
+.splist img{width:48px;height:48px;border-radius:6px;object-fit:cover;background:#26262a}
+.splist b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.splist small{color:var(--soft);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.splist em{font-style:normal;font-size:12px;color:var(--soft)}
+.spmeta{font-size:13px;margin:12px 0 0!important}
+.link{color:var(--ink);text-decoration:underline;font-size:13px;min-height:32px}
 </style>
 <section class="wrap own">
   <h2>Bring your own music</h2>
@@ -121,10 +133,19 @@ button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(-
       <p>Pick an MP3 or other audio file from your phone. Keyfall finds the beat and lays tiles on it, so the song plays while you tap.</p>
       <label class="btn" id="fileBtn" tabindex="0">Choose a song file<input type="file" id="file" accept="audio/*"></label>
     </div>
-    <div class="card dark">
-      <h3>Play along with Spotify</h3>
-      <p>Start any song in the Spotify app, come back here, tap the beat a few times, and tiles fall in time with it.</p>
-      <button class="btn alt" id="alongBtn">Set up play-along</button>
+    <div class="card dark" id="spCard">
+      <h3>Play with Spotify</h3>
+      <p id="spText">Connect your Spotify account, search any song, and it plays in your Spotify app while the tiles fall with it. Needs Spotify Premium.</p>
+      <p class="err" id="spErr" hidden></p>
+      <div id="spOut" class="ctl">
+        <button class="btn alt" id="spLogin">Connect Spotify</button>
+        <button class="ghost wide" id="alongBtn">Play along without connecting</button>
+      </div>
+      <div id="spIn" hidden>
+        <form id="spForm" class="sbox"><input id="spQ" type="search" placeholder="Search a song or artist" autocomplete="off" enterkeyhint="search" aria-label="Search Spotify"><button class="btn" type="submit">Search</button></form>
+        <ul id="spList" class="splist"></ul>
+        <p class="spmeta"><span id="spWho">Connected</span> · <button class="link" id="spLogout">Disconnect</button></p>
+      </div>
     </div>
   </div>
   <p class="note">The built-in songs are public-domain melodies played by Keyfall's own piano. Your best scores stay on this phone.</p>
@@ -203,6 +224,9 @@ button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(-
 #along ol{margin:0;padding-left:20px;color:var(--soft)}
 #along ol li{margin-bottom:6px}
 #along a{color:var(--ivory)}
+.atrack{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}
+.atrack img{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#26262a}
+.atrack b{display:block;font-size:18px}.atrack small{color:var(--soft)}
 #pad{width:100%;aspect-ratio:1/1;max-height:46vh;border-radius:28px;background:var(--ivory);color:#0d0d0f;display:grid;place-items:center;align-content:center;gap:4px;touch-action:manipulation}
 #pad b{font:800 56px/1 Unbounded,sans-serif}
 #pad span{font-weight:700}
@@ -212,7 +236,10 @@ button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(-
 <div id="along" hidden>
   <div class="in">
     <h2>Play along</h2>
-    <ol>
+    <div id="alongTrack" class="atrack" hidden><img id="atImg" alt=""><div><b id="atName"></b><small id="atArtist"></small></div></div>
+    <p class="err" id="alongErr" hidden></p>
+    <button class="btn" id="alongSaved" hidden>Start with saved tempo</button>
+    <ol id="alongSteps">
       <li>Open Spotify and start a song. <a href="https://open.spotify.com" target="_blank" rel="noopener">Open Spotify</a></li>
       <li>Come back here and tap the pad on the beat, at least 4 times.</li>
       <li>Press Start. Use Earlier or Later in the game if the tiles drift.</li>
@@ -254,7 +281,11 @@ const SONGS=[
 const SP={chill:.8,normal:1,fast:1.25};
 const store={best:{},speed:'normal',muted:false};
 try{Object.assign(store,JSON.parse(localStorage.getItem('keyfall.v1')||'{}'))}catch(e){}
+if(!store.sbpm)store.sbpm={};
 const save=()=>{try{localStorage.setItem('keyfall.v1',JSON.stringify(store))}catch(e){}};
+const mod=(a,b)=>((a%b)+b)%b,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let pollT=0;const stopPoll=()=>{clearInterval(pollT);pollT=0};
 
 const icons=(stars,crowns,big)=>crowns>0
   ?[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<crowns?'cr':''}">${CROWN}</svg>`).join('')
@@ -318,18 +349,19 @@ function showGame(){
   requestAnimationFrame(resize);hud();
 }
 function startSong(i){
-  ensureAudio();S=fresh('song');S.cfg={song:i};S.song=SONGS[i];S.loopLen=S.song.len;
+  stopPoll();ensureAudio();S=fresh('song');S.cfg={song:i};S.song=SONGS[i];S.loopLen=S.song.len;
   S.speed=S.song.speed*SP[store.speed];appendLoop();S.scroll=-.6;S.startTile=S.tiles[0];showGame();
 }
 
-function progress(){if(!S)return 0;if(S.mode==='song')return S.cleared/S.loopLen;if(S.mode==='file')return Math.min(1,S.cleared/S.fileEnd);return 0}
-function rank(){const p=progress();if(S.mode==='along')return[0,0];const loops=Math.floor(p+1e-9);return loops>=1?[3,Math.min(3,loops-1)]:[Math.floor(p*3+1e-9),0]}
+function progress(){if(!S)return 0;if(S.mode==='song')return S.cleared/S.loopLen;if(S.mode==='file')return Math.min(1,S.cleared/S.fileEnd);return S.sp?(S.spProg||0):0}
+const scored=()=>S.mode!=='along'||!!S.sp;
+function rank(){const p=progress();if(!scored())return[0,0];const loops=Math.floor(p+1e-9);return loops>=1?[3,Math.min(3,loops-1)]:[Math.floor(p*3+1e-9),0]}
 function hud(){
   if(!S)return;$('#score').textContent=S.score;
   const p=progress(),[st,cr]=rank();
-  $('#barfill').style.width=(S.mode==='along'?0:(p>=1&&S.mode==='file'?100:(p%1)*100))+'%';
-  $('#bar').style.visibility=S.mode==='along'?'hidden':'visible';
-  $('#hstars').innerHTML=S.mode==='along'?'':icons(st,cr);
+  $('#barfill').style.width=(!scored()?0:(p>=1&&S.mode!=='song'?100:(p%1)*100))+'%';
+  $('#bar').style.visibility=scored()?'visible':'hidden';
+  $('#hstars').innerHTML=scored()?icons(st,cr):'';
 }
 let toastT=0;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1100)}
@@ -361,11 +393,14 @@ function results(done){
     const id=S.song.id,b=store.best[id]||{score:0,stars:0,crowns:0},isNew=S.score>b.score;
     store.best[id]={score:Math.max(b.score,S.score),stars:Math.max(b.stars,st),crowns:Math.max(b.crowns,cr)};save();renderList();
     best=isNew?'New best!':'Best '+b.score;
+  }else if(S.sp){
+    const id='sp:'+S.sp.id,b=store.best[id]||{score:0};store.best[id]={score:Math.max(b.score,S.score),stars:Math.max(b.stars||0,st)};save();
+    best=S.score>b.score?'New best!':'Best '+b.score;
   }
   $('#rWhy').textContent=done?'Song complete':(S.fail&&S.fail.wrong?'Wrong spot':'Missed a tile');
-  $('#rName').textContent=S.mode==='song'?S.song.name:S.mode==='file'?S.fileName:'Play-along';
+  $('#rName').textContent=S.mode==='song'?S.song.name:S.mode==='file'?S.fileName:S.sp?S.sp.name:'Play-along';
   $('#rScore').textContent=S.score;
-  $('#rIcons').innerHTML=S.mode==='along'?'':icons(st,cr);
+  $('#rIcons').innerHTML=scored()?icons(st,cr):'';
   $('#rBest').textContent=best;
   $('#reviveBtn').hidden=done||(S.revived&&S.mode!=='along');
   $('#result').hidden=false;
@@ -387,15 +422,16 @@ function rearm(){
 function revive(){$('#result').hidden=true;S.revived=true;S.over=false;S.fail=null;S.rew=null;if(S.mode==='file')S.offset=1e9;rearm()}
 function restart(){
   $('#result').hidden=true;$('#pause').hidden=true;
-  if(S.mode==='song')startSong(S.cfg.song);else if(S.mode==='file')startFile(S.an,S.fileName);else startAlong(S.cfg.bpm,S.cfg.t0);
+  if(S.mode==='song')startSong(S.cfg.song);else if(S.mode==='file')startFile(S.an,S.fileName);else if(S.sp)spReplay(S.sp);else startAlong(S.cfg.bpm,S.cfg.t0);
 }
-function quit(){if(S&&S.mode==='file')fileStop();S=null;$('#game').hidden=true;document.body.style.overflow=''}
+function quit(){stopPoll();if(S&&S.mode==='file')fileStop();if(S&&S.sp)api('/me/player/pause',{method:'PUT'}).catch(()=>{});S=null;$('#game').hidden=true;document.body.style.overflow=''}
 function pause(){
   if(!S||S.over||!S.started||S.paused)return;S.paused=true;
   if(S.mode==='file'){S.offset=Math.max(0,ac.currentTime-S.t0-1.5);fileStop()}
+  if(S.sp&&!S.spStopped)api('/me/player/pause',{method:'PUT'}).catch(()=>{});S.spStopped=false;
   $('#pause').hidden=false;
 }
-function resume(){$('#pause').hidden=true;S.paused=false;rearm()}
+function resume(){$('#pause').hidden=true;S.paused=false;if(S.sp){api('/me/player/play',{method:'PUT'}).catch(()=>{});setTimeout(spSync,900)}rearm()}
 
 /* ---------- input ---------- */
 function tap(x,y,id){
@@ -430,6 +466,7 @@ function update(dt){
     const pos=ac.currentTime-S.t0;S.scroll=pos*S.bps-.75;if(pos>S.dur+.3){finish();return}
   }else{
     S.scroll=(now()/1000-S.t0)*S.bps-.75;
+    if(S.sp&&spSt){const pos=spPos(now());S.spProg=Math.min(1,pos/S.sp.dur);if(pos>=S.sp.dur-400){finish();return}}
     while(S.genRow<S.scroll+7){const j=S.genRow;if(j%8===6){add(j,2);S.genRow+=2}else{add(j,1);S.genRow++}}
   }
   for(const [id,t] of S.holds){t.fill=Math.max(t.fill,Math.min(1,(S.scroll-t.r+.9)/t.len));if(t.fill>=1)endHold(id)}
@@ -499,7 +536,7 @@ function analyze(buf,level){
   return{bpm:Math.round(bpm),rps:fps/gP,dur:buf.duration,buf,tiles:out};
 }
 function startFile(an,name){
-  S=fresh('file');S.an=an;S.fileName=name;S.bps=an.rps;S.dur=an.dur;S.buf=an.buf;
+  stopPoll();S=fresh('file');S.an=an;S.fileName=name;S.bps=an.rps;S.dur=an.dur;S.buf=an.buf;
   for(const t of an.tiles)add(t.r,t.len);
   const lt=S.tiles[S.tiles.length-1];S.fileEnd=lt?lt.r+lt.len:1;
   S.offset=0;S.scroll=-1.2*S.bps-.75;showGame();
@@ -533,14 +570,151 @@ function bpmFromTaps(){if(taps.length<2)return 0;const iv=[];for(let i=Math.max(
 function padUI(){const b=bpmFromTaps();$('#bpm').textContent=taps.length>=2?Math.round(b):'--';$('#padHint').textContent=taps.length<4?`Tap on the beat (${taps.length}/4)`:'BPM · keep tapping to refine';$('#alongGo').disabled=taps.length<4}
 $('#pad').addEventListener('pointerdown',e=>{e.preventDefault();const t=now()/1000;if(taps.length&&t-taps[taps.length-1]>2)taps=[];taps.push(t);const p=$('#pad');p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),80);padUI()});
 $('#padReset').addEventListener('click',()=>{taps=[];padUI()});
-$('#alongBtn').addEventListener('click',()=>{taps=[];padUI();$('#along').hidden=false});
-$('#alongBack').addEventListener('click',()=>{$('#along').hidden=true});
-$('#alongGo').addEventListener('click',()=>{const b=bpmFromTaps();if(!b)return;$('#along').hidden=true;startAlong(b,taps[taps.length-1])});
-function startAlong(bpm,t0){
-  S=fresh('along');S.cfg={bpm,t0};S.bps=bpm/60/(bpm>150?2:1);S.t0=t0;
-  const sc=(now()/1000-t0)*S.bps-.75;S.scroll=sc;S.genRow=Math.ceil(sc)+5;S.started=true;showGame();toast(Math.round(bpm)+' BPM');
+/* ---------- Spotify ---------- */
+const SP_ID='';
+const SP_REDIRECT=location.origin+location.pathname;
+const SP_SCOPES='user-read-playback-state user-modify-playback-state user-read-currently-playing';
+class SpErr extends Error{constructor(code,msg){super(msg);this.code=code}}
+let tok=null,spSt=null,ALT=null,alongPollT=0;
+try{tok=JSON.parse(localStorage.getItem('keyfall.sp')||'null')}catch(e){}
+const saveTok=()=>{try{tok?localStorage.setItem('keyfall.sp',JSON.stringify(tok)):localStorage.removeItem('keyfall.sp')}catch(e){}};
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function spErrText(e){
+  if(e.message==='login')return 'Your Spotify sign-in expired. Tap Connect Spotify again.';
+  if(e.code===403)return 'Spotify said no. Usually this means playing songs needs Spotify Premium on this account, or this account is not on the Keyfall app\'s user list at developer.spotify.com.';
+  if(e.code===404||e.message==='NODEV')return 'Spotify isn\'t open on any device. Open the Spotify app, play any song for a second, then come back and try again.';
+  return e.message||'Something went wrong with Spotify.';
 }
-$('#nudge').addEventListener('click',e=>{const n=e.target.dataset&&e.target.dataset.n;if(!n||!S)return;S.t0+=(+n)*.03;S.cfg.t0=S.t0;toast(+n>0?'Later':'Earlier')});
+function spMsg(m,where){const el=$(where||'#spErr');el.textContent=m;el.hidden=!m}
+async function spLogin(){
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48))),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),st=b64u(crypto.getRandomValues(new Uint8Array(12)));
+  try{localStorage.setItem('keyfall.pkce',JSON.stringify({v,st}))}catch(e){}
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:SP_ID,scope:SP_SCOPES,code_challenge_method:'S256',code_challenge:ch,redirect_uri:SP_REDIRECT,state:st});
+}
+async function tokenReq(body){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body)});
+  let d={};try{d=await r.json()}catch(e){}
+  if(!r.ok)throw new SpErr(r.status,d.error_description||d.error||'Sign-in failed');
+  tok={a:d.access_token,r:d.refresh_token||(tok&&tok.r),e:Date.now()+((d.expires_in||3600)-60)*1000};saveTok();
+}
+async function spCallback(){
+  const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return;
+  history.replaceState(null,'',location.pathname);
+  if(q.has('error')){spMsg('Spotify sign-in was cancelled.');return}
+  let p={};try{p=JSON.parse(localStorage.getItem('keyfall.pkce')||'{}')}catch(e){}
+  try{localStorage.removeItem('keyfall.pkce')}catch(e){}
+  if(!p.v||p.st!==q.get('state')){spMsg('Spotify sign-in didn\'t finish. Tap Connect Spotify again.');return}
+  try{await tokenReq({grant_type:'authorization_code',code:q.get('code'),redirect_uri:SP_REDIRECT,client_id:SP_ID,code_verifier:p.v})}catch(e){spMsg('Spotify sign-in failed: '+e.message)}
+}
+async function token(){
+  if(!tok)throw new SpErr(0,'login');
+  if(Date.now()>tok.e){try{await tokenReq({grant_type:'refresh_token',refresh_token:tok.r,client_id:SP_ID})}catch(e){tok=null;saveTok();spUI();throw new SpErr(0,'login')}}
+  return tok.a;
+}
+async function api(path,opt={}){
+  for(let i=0;i<3;i++){
+    const r=await fetch('https://api.spotify.com/v1'+path,{method:opt.method||'GET',body:opt.body,headers:Object.assign({Authorization:'Bearer '+await token()},opt.body?{'Content-Type':'application/json'}:{})});
+    if(r.status===204||r.status===202)return null;
+    if(r.status===401&&i===0){tok.e=0;continue}
+    let d=null;const t=await r.text();try{d=t?JSON.parse(t):null}catch(e){}
+    if(r.status===429){
+      const reason=(d&&(d.reason||(d.error&&d.error.reason)))||'';
+      if(reason==='QUOTA_EXCEEDED')throw new SpErr(429,'Spotify\'s request limit for this app is used up for now. Try again later.');
+      await sleep(Math.min(10,+(r.headers.get('Retry-After')||2))*1000);continue;
+    }
+    if(!r.ok)throw new SpErr(r.status,(d&&d.error&&d.error.message)||('Spotify error '+r.status));
+    return d;
+  }
+  throw new SpErr(0,'Spotify isn\'t responding. Try again in a moment.');
+}
+async function spNow(){
+  const a=now(),d=await api('/me/player/currently-playing'),b=now();
+  if(!d||!d.item)return null;
+  return{id:d.item.id,dur:d.item.duration_ms,pos:d.progress_ms||0,at:(a+b)/2,playing:!!d.is_playing};
+}
+const spPos=p=>!spSt?0:spSt.playing?spSt.pos+(p-spSt.at):spSt.pos;
+async function spPlay(tr){
+  const dv=await api('/me/player/devices'),list=(dv&&dv.devices)||[];
+  const d=list.find(x=>x.is_active)||list.find(x=>x.type==='Smartphone')||list[0];
+  if(!d)throw new SpErr(404,'NODEV');
+  await api('/me/player/play?device_id='+encodeURIComponent(d.id),{method:'PUT',body:JSON.stringify({uris:[tr.uri],position_ms:0})});
+}
+function spUI(){
+  if(!SP_ID){$('#spText').textContent='Spotify needs the Keyfall app key before it can connect. Until then, use play-along: start a song in Spotify and tap the beat.';$('#spLogin').hidden=true;$('#spOut').hidden=false;$('#spIn').hidden=true;return}
+  $('#spLogin').hidden=false;$('#spOut').hidden=!!tok;$('#spIn').hidden=!tok;
+  if(tok)api('/me').then(d=>{if(d)$('#spWho').textContent='Connected as '+(d.display_name||d.id)}).catch(e=>{if(e.code===403)spMsg(spErrText(e))});
+}
+$('#spLogin').addEventListener('click',()=>{spMsg('');spLogin().catch(e=>spMsg('Could not start Spotify sign-in.'))});
+$('#spLogout').addEventListener('click',()=>{tok=null;saveTok();$('#spList').innerHTML='';spUI()});
+let spResults=[];
+$('#spForm').addEventListener('submit',async e=>{
+  e.preventDefault();const q=$('#spQ').value.trim();if(!q)return;spMsg('');$('#spList').innerHTML='<li><small>Searching…</small></li>';
+  try{
+    const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(q)),items=(d&&d.tracks&&d.tracks.items)||[];
+    spResults=items.filter(Boolean).map(t=>({id:t.id,uri:t.uri,name:t.name,artist:(t.artists||[]).map(a=>a.name).join(', '),img:((t.album&&t.album.images)||[]).slice(-1)[0],dur:t.duration_ms}));
+    $('#spList').innerHTML=spResults.length?spResults.map((t,i)=>{const s=store.sbpm[t.id];return `<li><button data-i="${i}"><img alt="" src="${esc(t.img?t.img.url:'')}"><span><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></span><em>${s?Math.round(s.bpm)+' BPM':''}</em></button></li>`}).join(''):'<li><small>No songs found.</small></li>';
+  }catch(err){$('#spList').innerHTML='';spMsg(spErrText(err))}
+});
+$('#spList').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-i]');if(!b)return;const tr=spResults[+b.dataset.i];if(!tr)return;
+  spMsg('');b.style.opacity=.5;
+  try{await spPlay(tr);await sleep(700);openAlong(tr)}catch(err){spMsg(spErrText(err))}finally{b.style.opacity=''}
+});
+
+/* ---------- play-along sheet ---------- */
+function openAlong(tr){
+  ALT=tr||null;taps=[];padUI();spMsg('','#alongErr');
+  $('#alongTrack').hidden=!tr;$('#alongSteps').hidden=!!tr;
+  const s=tr&&store.sbpm[tr.id];
+  $('#alongSaved').hidden=!s;if(s)$('#alongSaved').textContent=`Start with saved tempo (${Math.round(s.bpm)} BPM)`;
+  if(tr){$('#atName').textContent=tr.name;$('#atArtist').textContent=tr.artist+' · playing in Spotify';$('#atImg').src=tr.img?tr.img.url:'';
+    $('#padHint').textContent=s?'Or tap the beat to set it again':'Tap on the beat (0/4)';
+    clearInterval(alongPollT);const poll=()=>spNow().then(st=>{if(st)spSt=st}).catch(()=>{});poll();alongPollT=setInterval(poll,2500);}
+  $('#along').hidden=false;
+}
+function closeAlong(){clearInterval(alongPollT);$('#along').hidden=true}
+async function spGo(tr){
+  const s=store.sbpm[tr.id];if(!s)return;
+  try{
+    const st=await spNow();
+    if(!st||st.id!==tr.id){spMsg('Spotify isn\'t playing this song right now. Go back and pick it again.','#alongErr');return}
+    spSt=st;const beat=60000/s.bpm,t0=now()/1000-mod(spPos(now())-s.phase,beat)/1000;
+    closeAlong();startAlong(s.bpm,t0,Object.assign({},tr,{dur:st.dur||tr.dur}));
+  }catch(err){spMsg(spErrText(err),'#alongErr')}
+}
+async function spReplay(tr){
+  stopPoll();$('#result').hidden=true;$('#pause').hidden=true;
+  try{await spPlay(tr);await sleep(900);const st=await spNow();if(!st||st.id!==tr.id)throw new SpErr(0,'Spotify didn\'t start the song. Try again.');
+    spSt=st;const s=store.sbpm[tr.id],beat=60000/s.bpm;startAlong(s.bpm,now()/1000-mod(spPos(now())-s.phase,beat)/1000,tr);
+  }catch(err){quit();showMsg(spErrText(err))}
+}
+async function spSync(){
+  if(!S||!S.sp||S.over)return;let st;try{st=await spNow()}catch(e){return}
+  if(!S||!S.sp||S.over)return;
+  if(!st||st.id!==S.sp.id){finish();return}
+  spSt=st;
+  if(!st.playing){if(!S.paused&&S.started){S.spStopped=true;pause()}return}
+  const s=store.sbpm[S.sp.id];if(!s)return;
+  const beat=60/s.bpm,cand=now()/1000-mod(spPos(now())-s.phase,beat*1000)/1000,d=mod(cand-S.t0+beat/2,beat)-beat/2;
+  if(Math.abs(d)<.3){S.t0+=d;S.cfg.t0=S.t0}
+}
+$('#alongBtn').addEventListener('click',()=>openAlong(null));
+$('#alongBack').addEventListener('click',closeAlong);
+$('#alongSaved').addEventListener('click',()=>{if(ALT)spGo(ALT)});
+$('#alongGo').addEventListener('click',()=>{
+  const b=bpmFromTaps();if(!b)return;const last=taps[taps.length-1];
+  if(ALT){
+    if(!spSt){spMsg('Still checking where Spotify is in the song. Tap Start again in a second.','#alongErr');return}
+    store.sbpm[ALT.id]={bpm:b,phase:mod(spPos(last*1000),60000/b)};save();spGo(ALT);
+  }else{closeAlong();startAlong(b,last)}
+});
+function startAlong(bpm,t0,sp){
+  stopPoll();S=fresh('along');S.cfg={bpm,t0};S.sp=sp||null;S.bps=bpm/60/(bpm>150?2:1);S.t0=t0;
+  const sc=(now()/1000-t0)*S.bps-.75;S.scroll=sc;S.genRow=Math.ceil(sc)+5;S.started=true;showGame();toast(Math.round(bpm)+' BPM');
+  if(S.sp)pollT=setInterval(spSync,8000);
+}
+spCallback().finally(spUI);
+$('#nudge').addEventListener('click',e=>{const n=e.target.dataset&&e.target.dataset.n;if(!n||!S)return;S.t0+=(+n)*.03;S.cfg.t0=S.t0;if(S.sp&&store.sbpm[S.sp.id]){store.sbpm[S.sp.id].phase+=(+n)*30;save()}toast(+n>0?'Later':'Earlier')});
 
 /* ---------- buttons ---------- */
 $('#list').addEventListener('click',e=>{const b=e.target.closest('.song');if(b)startSong(+b.dataset.i)});
