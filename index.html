@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Keyfall">
-<meta name="claude:search" content="A piano tiles rhythm game in the style of Magic Tiles and Piano Tiles: tap the black tiles as they fall down four lanes, hold the long ones, and keep going as the song speeds up. Every song is open, with no ads. You can also load a song file from your phone or play along with music from another app. Black lacquer and ivory look with a red accent.">
+<meta name="claude:search" content="A piano tiles rhythm game in the style of Magic Tiles and Piano Tiles: tap the black tiles as they fall down four lanes, hold the long ones, and keep going as the song speeds up. Four levels from Easy to Extreme, built-in songs, your own song files, and Spotify songs with genres, playlists and play history. Black lacquer and ivory look with a red accent.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=DM+Sans:wght@400;600;700&display=swap">
 <style>
@@ -19,9 +19,20 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Unbounded,"DM Sans",sans-serif;line-height:1.05;margin:0}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 [hidden]{display:none!important}
 .wrap{max-width:1040px;margin:auto;padding:0 18px}
+.sec{padding-top:30px}
+.sec>h2{font-size:22px;font-weight:800;margin-bottom:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
+.btn.alt{background:var(--ivory);color:#0d0d0f}
+.ghost{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid #3a3a40;font-weight:700}
+.err{color:#ff8a80;margin:8px 0}
+.icons{display:flex;gap:2px}
+.icons svg{width:16px;height:16px;fill:#3a3a40}
+.icons svg.on{fill:var(--ivory)}
+.icons svg.cr{fill:var(--red)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -32,26 +43,15 @@ button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(-
 @media(min-width:760px){.hero{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);padding-top:44px}}
 .hero h1{font-size:clamp(40px,11vw,52px);font-weight:800}
 .hero h1 span{color:var(--red)}
-.hero p{color:var(--soft);max-width:34ch;margin:12px 0 18px;font-size:17px}
-.art{width:100%;max-height:44vh;display:block}
-.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
-.seg button{min-height:40px;padding:0 16px;border-radius:999px;font-weight:700;color:var(--soft)}
-.seg button[aria-pressed=true]{background:var(--ivory);color:#0d0d0f}
-.pill{min-height:48px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.hero p{color:var(--soft);max-width:36ch;margin:12px 0 18px;font-size:17px}
+.art{width:100%;max-height:40vh;display:block}
+.pill{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:700}
 </style>
 <header class="wrap hero">
   <div>
     <h1>Key<span>fall</span></h1>
-    <p>Tap the black tiles, hold the long ones, and don't touch the white. Every song is unlocked, nothing to buy, no ads.</p>
-    <div class="ctl">
-      <div class="seg" id="speed" role="group" aria-label="Speed">
-        <button data-s="chill" aria-pressed="false">Chill</button>
-        <button data-s="normal" aria-pressed="true">Normal</button>
-        <button data-s="fast" aria-pressed="false">Fast</button>
-      </div>
-      <button class="pill" id="sound" aria-pressed="true">Piano sound on</button>
-    </div>
+    <p>Pick a song, pick a level, and tap the black tiles in time. Every song is unlocked and there are no ads.</p>
+    <button class="pill" id="sound" aria-pressed="true">Sound on</button>
   </div>
   <svg class="art" viewBox="0 0 320 340" role="img" aria-label="Black piano tiles falling down four ivory lanes onto a keyboard">
     <defs>
@@ -72,87 +72,145 @@ button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(-
     <text x="160" y="58" text-anchor="middle" font-family="Unbounded,sans-serif" font-weight="800" font-size="30" fill="#ff4436">128</text>
     <g transform="translate(30 286)">
       <rect width="260" height="40" rx="6" fill="#f4f1e8"/>
-      <g fill="#c9c4b8"><rect x="32" y="0" width="1.5" height="40"/><rect x="65" y="0" width="1.5" height="40"/><rect x="97" y="0" width="1.5" height="40"/><rect x="130" y="0" width="1.5" height="40"/><rect x="162" y="0" width="1.5" height="40"/><rect x="195" y="0" width="1.5" height="40"/><rect x="227" y="0" width="1.5" height="40"/></g>
-      <g fill="#0d0d0f"><rect x="22" y="0" width="20" height="24" rx="2"/><rect x="56" y="0" width="20" height="24" rx="2"/><rect x="120" y="0" width="20" height="24" rx="2"/><rect x="152" y="0" width="20" height="24" rx="2"/><rect x="185" y="0" width="20" height="24" rx="2"/></g>
+      <g fill="#c9c4b8"><rect x="32" width="1.5" height="40"/><rect x="65" width="1.5" height="40"/><rect x="97" width="1.5" height="40"/><rect x="130" width="1.5" height="40"/><rect x="162" width="1.5" height="40"/><rect x="195" width="1.5" height="40"/><rect x="227" width="1.5" height="40"/></g>
+      <g fill="#0d0d0f"><rect x="22" width="20" height="24" rx="2"/><rect x="56" width="20" height="24" rx="2"/><rect x="120" width="20" height="24" rx="2"/><rect x="152" width="20" height="24" rx="2"/><rect x="185" width="20" height="24" rx="2"/></g>
     </g>
   </svg>
 </header>
 
 <style>
-.songs{padding-top:28px}
-.songs h2,.own h2{font-size:22px;font-weight:800;margin-bottom:12px}
-.list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-@media(min-width:760px){.list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.song{width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:12px 14px;min-height:64px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
-.song:hover{border-color:#3a3a40}
-.song .n{font:800 16px Unbounded,sans-serif;color:var(--red);text-align:center}
-.song b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.song small{color:var(--soft);font-size:13px}
-.rank{display:grid;justify-items:end;gap:2px}
-.icons{display:flex;gap:2px}
-.icons svg{width:16px;height:16px;fill:#3a3a40}
-.icons svg.on{fill:var(--ivory)}
-.icons svg.cr{fill:var(--red)}
-</style>
-<section class="wrap songs">
-  <h2>Songs</h2>
-  <ul class="list" id="list"></ul>
-</section>
-
-<style>
-.own{padding:32px 18px 48px}
-.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
-@media(min-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.card{background:var(--ivory);color:#0d0d0f;border-radius:18px;padding:20px}
-.card.dark{background:var(--card);color:var(--ink);border:1px solid var(--line)}
-.card h3{font-size:19px;font-weight:800;margin-bottom:6px}
-.card p{margin:0 0 14px;font-size:15px;opacity:.8}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:999px;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
-.btn.alt{background:#0d0d0f;color:var(--ivory)}
-.card.dark .btn.alt{background:var(--ivory);color:#0d0d0f}
-.note{color:var(--soft);font-size:13px;margin-top:18px}
-#file{position:absolute;width:1px;height:1px;opacity:0}
-.ghost.wide{padding:0 16px;color:var(--ink)}
-.err{color:#ff8a80!important;opacity:1!important}
+.spcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.spcard>p{margin:0 0 14px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
+.tabs button{flex:none;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #3a3a40;font-weight:700;color:var(--soft)}
+.tabs button[aria-selected=true]{background:var(--ivory);color:#0d0d0f;border-color:var(--ivory)}
 .sbox{display:flex;gap:8px;margin-bottom:10px}
 .sbox input{flex:1;min-height:48px;border-radius:999px;border:1px solid #3a3a40;background:#0d0d0f;color:var(--ink);font:16px "DM Sans",sans-serif;padding:0 16px}
-.splist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.splist button{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:6px;border-radius:12px;background:#0d0d0f}
-.splist img{width:48px;height:48px;border-radius:6px;object-fit:cover;background:#26262a}
-.splist b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.splist small{color:var(--soft);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.splist em{font-style:normal;font-size:12px;color:var(--soft)}
-.spmeta{font-size:13px;margin:12px 0 0!important}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chips button{min-height:40px;padding:0 14px;border-radius:999px;background:#0d0d0f;border:1px solid #3a3a40;font-weight:600}
+.chips button[aria-pressed=true]{border-color:var(--red);color:#fff;background:#2a1312}
+.tl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.tl button.it{width:100%;display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:6px;border-radius:12px;background:#0d0d0f}
+.tl img,.tl .ph{width:48px;height:48px;border-radius:6px;object-fit:cover;background:#26262a;display:grid;place-items:center;font:800 15px Unbounded,sans-serif;color:var(--red)}
+.tl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl small{color:var(--soft);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.tl em{font-style:normal;font-size:12px;color:var(--soft);text-align:right;display:grid;justify-items:end;gap:2px}
+.tl .note{color:var(--soft);font-size:14px;padding:8px 4px}
+.more{margin-top:10px;width:100%}
+.spfoot{font-size:13px;color:var(--soft);margin:14px 0 0}
 .link{color:var(--ink);text-decoration:underline;font-size:13px;min-height:32px}
+@media(min-width:760px){.tl.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
-<section class="wrap own">
-  <h2>Bring your own music</h2>
-  <div class="cards">
-    <div class="card">
-      <h3>Play a song file</h3>
-      <p>Pick an MP3 or other audio file from your phone. Keyfall finds the beat and lays tiles on it, so the song plays while you tap.</p>
-      <label class="btn" id="fileBtn" tabindex="0">Choose a song file<input type="file" id="file" accept="audio/*"></label>
+<section class="wrap sec" id="spSec">
+  <h2>Spotify</h2>
+  <div class="spcard">
+    <p id="spText">Connect Spotify to play any song. It plays in your Spotify app while the tiles fall with it. Needs Spotify Premium.</p>
+    <p class="err" id="spErr" hidden></p>
+    <div id="spOut" class="row">
+      <button class="btn" id="spLogin">Connect Spotify</button>
+      <button class="ghost" id="alongBtn">Play along without connecting</button>
     </div>
-    <div class="card dark" id="spCard">
-      <h3>Play with Spotify</h3>
-      <p id="spText">Connect your Spotify account, search any song, and it plays in your Spotify app while the tiles fall with it. Needs Spotify Premium.</p>
-      <p class="err" id="spErr" hidden></p>
-      <div id="spOut" class="ctl">
-        <button class="btn alt" id="spLogin">Connect Spotify</button>
-        <button class="ghost wide" id="alongBtn">Play along without connecting</button>
+    <div id="spIn" hidden>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="genres" aria-selected="true">Genres</button>
+        <button role="tab" data-tab="search" aria-selected="false">Search</button>
+        <button role="tab" data-tab="playlists" aria-selected="false">My playlists</button>
       </div>
-      <div id="spIn" hidden>
-        <form id="spForm" class="sbox"><input id="spQ" type="search" placeholder="Search a song or artist" autocomplete="off" enterkeyhint="search" aria-label="Search Spotify"><button class="btn" type="submit">Search</button></form>
-        <ul id="spList" class="splist"></ul>
-        <p class="spmeta"><span id="spWho">Connected</span> · <button class="link" id="spLogout">Disconnect</button></p>
-      </div>
+      <div data-panel="genres"><div class="chips" id="genres"></div></div>
+      <div data-panel="search" hidden><form id="spForm" class="sbox"><input id="spQ" type="search" placeholder="Search a song or artist" autocomplete="off" enterkeyhint="search" aria-label="Search Spotify"><button class="btn" type="submit">Search</button></form></div>
+      <div data-panel="playlists" hidden><div id="plHead" class="row" style="margin-bottom:10px"></div></div>
+      <ul class="tl two" id="spList"></ul>
+      <button class="ghost more" id="spMore" hidden>Load more</button>
+      <p class="spfoot">Music from Spotify · <span id="spWho">Connected</span> · <button class="link" id="spLogout">Disconnect</button></p>
     </div>
   </div>
-  <p class="note">The built-in songs are public-domain melodies played by Keyfall's own piano. Your best scores stay on this phone.</p>
+</section>
+
+<section class="wrap sec">
+  <h2>Built-in songs</h2>
+  <ul class="tl two" id="list"></ul>
+</section>
+
+<section class="wrap sec">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="font-size:22px;font-weight:800">Your history</h2><button class="link" id="histClear" hidden>Clear</button></div>
+  <ul class="tl two" id="hist"></ul>
 </section>
 
 <style>
-#game{position:fixed;inset:0;background:#0d0d0f;z-index:10;display:flex;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.own{padding:30px 18px 48px}
+.card{background:var(--ivory);color:#0d0d0f;border-radius:18px;padding:20px}
+.card h3{font-size:19px;font-weight:800;margin-bottom:6px}
+.card p{margin:0 0 14px;font-size:15px;opacity:.8}
+#file{position:absolute;width:1px;height:1px;opacity:0}
+.foot{color:var(--soft);font-size:13px;margin-top:18px}
+</style>
+<section class="wrap own">
+  <div class="card">
+    <h3>Play a song file</h3>
+    <p>Pick an MP3 or other audio file from your phone. Keyfall finds the beat and lays tiles on it.</p>
+    <label class="btn" id="fileBtn" tabindex="0">Choose a song file<input type="file" id="file" accept="audio/*"></label>
+  </div>
+  <p class="foot">The built-in songs are public-domain melodies played by Keyfall's own piano. Scores and history stay on this phone. Song tempos come from ReccoBeats and Deezer when Spotify songs are played.</p>
+</section>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:18px 18px 40px}
+.sheet .in{max-width:480px;margin:auto;display:grid;gap:16px}
+.back{justify-self:start;min-height:44px;padding:0 4px;font-weight:700;color:var(--soft)}
+.cover{width:min(240px,62vw);aspect-ratio:1/1;border-radius:18px;object-fit:cover;justify-self:center;background:#1b1b1f;display:grid;place-items:center}
+.cover svg{width:60%}
+.pt{text-align:center}
+.pt h2{font-size:24px;font-weight:800}
+.pt p{margin:6px 0 0;color:var(--soft)}
+.chipline{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chipline span{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--soft)}
+.lv{display:grid;gap:8px}
+.lv button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;min-height:64px;padding:10px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.lv button b{font:800 18px Unbounded,sans-serif;display:block}
+.lv button small{color:var(--soft)}
+.lv button[data-t=easy] b{color:#9be7a8}.lv button[data-t=medium] b{color:#ffd166}.lv button[data-t=hard] b{color:#ff8a5b}.lv button[data-t=extreme] b{color:var(--red)}
+.status{text-align:center;color:var(--soft);font-size:14px;min-height:22px;margin:0}
+#along ol{margin:0;padding-left:20px;color:var(--soft)}
+#along a{color:var(--ivory)}
+#pad{width:100%;aspect-ratio:1/1;max-height:40vh;border-radius:28px;background:var(--ivory);color:#0d0d0f;display:grid;place-items:center;align-content:center;gap:4px;touch-action:manipulation}
+#pad b{font:800 56px/1 Unbounded,sans-serif}
+#pad span{font-weight:700}
+#pad.flash{background:#fff}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
+.seg button{flex:1;min-height:40px;border-radius:999px;font-weight:700;color:var(--soft);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ivory);color:#0d0d0f}
+.two2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+</style>
+<div id="pre" class="sheet" hidden>
+  <div class="in">
+    <button class="back" id="preBack">← Back</button>
+    <div class="cover" id="preCover"></div>
+    <div class="pt"><h2 id="preName"></h2><p id="preSub"></p></div>
+    <div class="chipline" id="preChips"></div>
+    <p class="status" id="preStatus"></p>
+    <div class="lv" id="preLv"></div>
+  </div>
+</div>
+
+<div id="along" class="sheet" hidden>
+  <div class="in">
+    <button class="back" id="alongBack">← Back</button>
+    <h2 id="alongTitle" style="font-size:24px;font-weight:800">Play along</h2>
+    <ol id="alongSteps">
+      <li>Open Spotify and start a song. <a href="https://open.spotify.com" target="_blank" rel="noopener">Open Spotify</a></li>
+      <li>Come back here and tap the pad on the beat, at least 4 times.</li>
+      <li>Pick a level and press Start.</li>
+    </ol>
+    <p class="err" id="alongErr" hidden></p>
+    <button id="pad"><b id="bpm">--</b><span id="padHint">Tap on the beat</span></button>
+    <div class="seg" id="tapTier"></div>
+    <div class="two2"><button class="ghost" id="padReset">Reset taps</button><button class="btn" id="alongGo" disabled>Start</button></div>
+  </div>
+</div>
+
+<style>
+#game{position:fixed;inset:0;background:#0d0d0f;z-index:30;display:flex;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage{position:relative;width:100%;max-width:480px;height:100vh;height:100dvh}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #hud{position:absolute;inset:0 0 auto 0;pointer-events:none;display:grid;justify-items:center;padding-top:8px}
@@ -168,16 +226,16 @@ button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(-
 #nudge button{min-height:36px;padding:0 10px;border-radius:10px;background:rgba(13,13,15,.75);color:var(--ivory);font-size:13px;font-weight:700}
 #toast{position:absolute;top:36%;font:800 26px Unbounded,sans-serif;color:#0d0d0f;opacity:0;transition:opacity .3s}
 #toast.show{opacity:.85}
-.veil{position:absolute;inset:0;background:rgba(13,13,15,.86);display:grid;place-items:center;align-content:center;gap:14px;text-align:center;padding:24px;z-index:5}
+.veil{position:absolute;inset:0;background:rgba(13,13,15,.88);display:grid;place-items:center;align-content:center;gap:14px;text-align:center;padding:24px;z-index:5}
 .veil h2{font-size:28px;font-weight:800}
 .veil .big{font:800 64px/1 Unbounded,sans-serif;color:var(--red)}
 .veil .icons svg{width:34px;height:34px}
 .veil p{margin:0;color:var(--soft)}
+.quip{font-size:18px;color:var(--ivory)!important;max-width:30ch;font-style:italic}
 .stack{display:grid;gap:10px;width:min(280px,100%)}
 .stack .btn{width:100%}
-.ghost{min-height:48px;border-radius:999px;border:1px solid #3a3a40;font-weight:700}
 #readyBtn{width:min(260px,80%);aspect-ratio:1/1;border-radius:24px;background:#0d0d0f;border:2px solid var(--ivory);font:800 22px Unbounded,sans-serif}
-#loading{position:fixed;z-index:30}
+#loading{position:fixed;z-index:40}
 </style>
 <section id="game" hidden>
   <div id="stage">
@@ -205,63 +263,41 @@ button:focus-visible,label:focus-visible,a:focus-visible{outline:3px solid var(-
     <div id="result" class="veil" hidden>
       <p id="rWhy"></p>
       <h2 id="rName"></h2>
+      <p class="quip" id="rQuip" hidden></p>
       <div class="big" id="rScore">0</div>
       <div class="icons" id="rIcons"></div>
       <p id="rBest"></p>
       <div class="stack">
         <button class="btn" id="reviveBtn">Keep going</button>
-        <button class="btn alt" id="againBtn" style="background:var(--ivory);color:#0d0d0f">Play again</button>
+        <button class="btn alt" id="againBtn">Play again</button>
         <button class="ghost" id="homeBtn">Back to songs</button>
       </div>
     </div>
   </div>
 </section>
 
-<style>
-#along{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:22px 18px 40px}
-#along .in{max-width:460px;margin:auto;display:grid;gap:16px}
-#along h2{font-size:26px;font-weight:800}
-#along ol{margin:0;padding-left:20px;color:var(--soft)}
-#along ol li{margin-bottom:6px}
-#along a{color:var(--ivory)}
-.atrack{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}
-.atrack img{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#26262a}
-.atrack b{display:block;font-size:18px}.atrack small{color:var(--soft)}
-#pad{width:100%;aspect-ratio:1/1;max-height:46vh;border-radius:28px;background:var(--ivory);color:#0d0d0f;display:grid;place-items:center;align-content:center;gap:4px;touch-action:manipulation}
-#pad b{font:800 56px/1 Unbounded,sans-serif}
-#pad span{font-weight:700}
-#pad.flash{background:#ffffff}
-.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-</style>
-<div id="along" hidden>
-  <div class="in">
-    <h2>Play along</h2>
-    <div id="alongTrack" class="atrack" hidden><img id="atImg" alt=""><div><b id="atName"></b><small id="atArtist"></small></div></div>
-    <p class="err" id="alongErr" hidden></p>
-    <button class="btn" id="alongSaved" hidden>Start with saved tempo</button>
-    <ol id="alongSteps">
-      <li>Open Spotify and start a song. <a href="https://open.spotify.com" target="_blank" rel="noopener">Open Spotify</a></li>
-      <li>Come back here and tap the pad on the beat, at least 4 times.</li>
-      <li>Press Start. Use Earlier or Later in the game if the tiles drift.</li>
-    </ol>
-    <button id="pad"><b id="bpm">--</b><span id="padHint">Tap on the beat</span></button>
-    <div class="row2">
-      <button class="ghost" id="padReset">Reset taps</button>
-      <button class="btn" id="alongGo" disabled>Start</button>
-    </div>
-    <button class="ghost" id="alongBack">Back</button>
-  </div>
-</div>
-
-<div id="loading" class="veil" hidden><h2 id="loadMsg">Reading song</h2><p>This takes a few seconds for a long song.</p></div>
+<div id="loading" class="veil" hidden><h2 id="loadMsg">Reading song</h2><p id="loadSub">This takes a few seconds for a long song.</p></div>
 
 <script>
 {
 const $=s=>document.querySelector(s);
+const mod=(a,b)=>((a%b)+b)%b,sleep=ms=>new Promise(r=>setTimeout(r,ms)),now=()=>performance.now();
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const NOTE={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 const midi=n=>{const r=/^([A-G])([#b]?)(-?\d)$/.exec(n);return 12*(+r[3]+1)+NOTE[r[1]]+(r[2]==='#'?1:r[2]==='b'?-1:0)};
 const STAR='<path d="M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.3 5.5 22l1.7-7.4-5.7-5 7.5-.7z"/>';
 const CROWN='<path d="M3 19h18l-1.6-11-4.6 4.2L12 5l-2.8 7.2L4.6 8z"/>';
+const NOTE_SVG='<svg viewBox="0 0 24 24" fill="#ff4436"><path d="M9 18.5A2.5 2.5 0 1 1 6.5 16c.53 0 1.02.17 1.5.43V5l11-2v12.5a2.5 2.5 0 1 1-1.5-2.29V7.2L10 8.6v9.9z"/></svg>';
+
+const TIERS={
+  easy:{label:'Easy',desc:'Slower, fewer tiles',speed:.75},
+  medium:{label:'Medium',desc:'The song as written',speed:1},
+  hard:{label:'Hard',desc:'Faster, extra tiles',speed:1.3},
+  extreme:{label:'Extreme',desc:'Every beat and then some',speed:1.65}
+};
+const TK=Object.keys(TIERS);
+
+const QUIPS=["The piano would like a word.","Those tiles weren't going to tap themselves.","Bold of you to play that note. It wasn't there.","Somewhere, Beethoven just sighed.","Your fingers wrote a check the beat couldn't cash.","That tile ghosted you. Happens to the best of us.","Rhythm called. It wants its beat back.","Close! Well, close-ish. In the same zip code.","Plot twist: the white keys are lava.","That was jazz. You meant to do that.","The tiles won this round. Rematch?","Even the metronome is shaking its head.","Look at you, inventing new notes.","Not your best take. Not your worst, probably.","That one's going on the blooper reel.","You missed a tile, but you didn't miss our hearts.","Encore? Please. For the tiles' sake.","The beat dropped. So did you.","Practice makes perfect. You're practicing.","Tiles: 1. You: about to make a comeback."];
 
 const SONGS=[
 {id:'twinkle',name:'Twinkle, Twinkle, Little Star',by:'Traditional',speed:2.0,tr:12,notes:"C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4+C3:2"},
@@ -278,27 +314,35 @@ const SONGS=[
 {id:'turca',name:'Rondo alla Turca',by:'Mozart',speed:2.9,tr:0,notes:"B4 A4 G#4 A4 C5+A3:2 D5 C5 B4 C5 E5+A3:2 F5 E5 D#5 E5 B5 A5 G#5 A5 B5 A5 G#5 A5 C6+A3:3 A5 C6 B5 A5 G5+E3 A5 B5 A5 G5+E3 A5 B5 A5 G5 F#5 E5+E3:2"}
 ].map(s=>{s.seq=s.notes.trim().split(/\s+/).map(tok=>{const[p,d]=tok.split(':');return{m:p.split('+').map(x=>midi(x)+s.tr),d:d?+d:1}});s.len=s.seq.reduce((a,n)=>a+n.d,0);return s});
 
-const SP={chill:.8,normal:1,fast:1.25};
-const store={best:{},speed:'normal',muted:false};
+const GENRES=[
+  {l:'Hot hip hop',q:'genre:"hip hop" year:2024-2026'},{l:'R&B',q:'genre:"r&b"'},{l:'Pop',q:'genre:pop year:2023-2026'},
+  {l:'Jazz',q:'genre:jazz'},{l:'Electronic',q:'genre:electronic'},{l:'House',q:'genre:house'},
+  {l:'Alternative',q:'genre:alternative'},{l:'Rock',q:'genre:rock'},{l:'Heavy metal',q:'genre:"heavy metal"'},
+  {l:'Country',q:'genre:country'},{l:'Latin',q:'genre:latin'},{l:'K-pop',q:'genre:k-pop'},
+  {l:'Classical',q:'genre:classical'},{l:'Lo-fi',q:'genre:lo-fi'},{l:'Throwbacks',q:'year:1990-2009 genre:pop'}
+];
+
+const store={best:{},muted:false,sbpm:{},hist:[],tier:'medium'};
 try{Object.assign(store,JSON.parse(localStorage.getItem('keyfall.v1')||'{}'))}catch(e){}
-if(!store.sbpm)store.sbpm={};
+if(!store.sbpm)store.sbpm={};if(!Array.isArray(store.hist))store.hist=[];if(!TIERS[store.tier])store.tier='medium';
 const save=()=>{try{localStorage.setItem('keyfall.v1',JSON.stringify(store))}catch(e){}};
-const mod=(a,b)=>((a%b)+b)%b,sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let pollT=0;const stopPoll=()=>{clearInterval(pollT);pollT=0};
 
-const icons=(stars,crowns,big)=>crowns>0
+const icons=(stars,crowns)=>crowns>0
   ?[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<crowns?'cr':''}">${CROWN}</svg>`).join('')
   :[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<stars?'on':''}">${STAR}</svg>`).join('');
+const bestOf=id=>{let b={score:0,stars:0,crowns:0};for(const t of TK){const x=store.best[id+'|'+t];if(x){b.score=Math.max(b.score,x.score||0);b.stars=Math.max(b.stars,x.stars||0);b.crowns=Math.max(b.crowns,x.crowns||0)}}const old=store.best[id];if(old&&old.score){b.score=Math.max(b.score,old.score);b.stars=Math.max(b.stars,old.stars||0);b.crowns=Math.max(b.crowns,old.crowns||0)}return b};
+const fmtTime=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 
 function renderList(){
-  $('#list').innerHTML=SONGS.map((s,i)=>{const b=store.best[s.id]||{};return `<li><button class="song" data-i="${i}"><span class="n">${i+1}</span><span><b>${s.name}</b><small>${s.by} · ${s.seq.length} tiles</small></span><span class="rank"><span class="icons">${icons(b.stars||0,b.crowns||0)}</span><small>${b.score?'Best '+b.score:'New'}</small></span></button></li>`}).join('');
+  $('#list').innerHTML=SONGS.map((s,i)=>{const b=bestOf(s.id);return `<li><button class="it" data-i="${i}"><span class="ph">${i+1}</span><span><b>${s.name}</b><small>${s.by} · ${s.seq.length} tiles</small></span><em><span class="icons">${icons(b.stars,b.crowns)}</span>${b.score?'Best '+b.score:'New'}</em></button></li>`}).join('');
 }
-function renderCtl(){
-  document.querySelectorAll('#speed button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===store.speed));
-  const sb=$('#sound');sb.setAttribute('aria-pressed',!store.muted);sb.textContent=store.muted?'Piano sound off':'Piano sound on';
+function renderHist(){
+  const h=store.hist;$('#histClear').hidden=!h.length;
+  $('#hist').innerHTML=h.length?h.map((x,i)=>`<li><button class="it" data-h="${i}" ${x.k==='file'?'disabled':''}>${x.img?`<img alt="" src="${esc(x.img)}">`:`<span class="ph">${x.k==='song'?'♪':'▶'}</span>`}<span><b>${esc(x.name)}</b><small>${esc(TIERS[x.tier]?TIERS[x.tier].label:'')} · ${esc(x.sub||'')}</small></span><em><span class="icons">${icons(x.stars||0,x.crowns||0)}</span>${x.score}</em></button></li>`).join(''):'<li class="note">Songs you play show up here.</li>';
 }
-renderList();renderCtl();
+function renderCtl(){const sb=$('#sound');sb.setAttribute('aria-pressed',!store.muted);sb.textContent=store.muted?'Sound off':'Sound on'}
+renderList();renderHist();renderCtl();
 
 /* ---------- audio ---------- */
 let ac=null,master=null;
@@ -306,8 +350,8 @@ function ensureAudio(){
   if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();master=ac.createGain();master.gain.value=.75;const comp=ac.createDynamicsCompressor();master.connect(comp);comp.connect(ac.destination)}
   if(ac.state==='suspended')ac.resume().catch(()=>{});
 }
-function note(ms,dur){
-  if(!ac||store.muted)return;const t=ac.currentTime;
+function note(ms,dur,when){
+  if(!ac||store.muted)return;const t=ac.currentTime+(when||0);
   ms.forEach((m,i)=>{
     const f=440*2**((m-69)/12),v=i?.2:.4,g=ac.createGain(),lp=ac.createBiquadFilter();
     lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(12000,f*10),t);lp.frequency.exponentialRampToValueAtTime(Math.max(400,f*2),t+dur);
@@ -316,10 +360,19 @@ function note(ms,dur){
     [[1,'triangle',1],[2,'sine',.3],[3,'sine',.1],[1.003,'sine',.25]].forEach(([h,ty,a])=>{const o=ac.createOscillator(),og=ac.createGain();o.type=ty;o.frequency.value=f*h;og.gain.value=a;o.connect(og);og.connect(lp);o.start(t);o.stop(t+dur+.05)});
   });
 }
+/* sad trombone: wah wah wah waaah */
 function failSound(){
-  if(!ac)return;const t=ac.currentTime;
-  [98,104].forEach(f=>{const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.0001,t+.55);o.connect(g);g.connect(master);o.start(t);o.stop(t+.6)});
+  if(!ac||store.muted)return;const t0=ac.currentTime+.05;
+  [[62,0,.38],[61,.42,.38],[60,.84,.38],[59,1.26,1.1]].forEach(([m,off,d],i)=>{
+    const t=t0+off,f=440*2**((m-69)/12),o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),lp=ac.createBiquadFilter();
+    o.type='sawtooth';o2.type='square';o.frequency.setValueAtTime(f*1.02,t);o.frequency.exponentialRampToValueAtTime(f,t+.08);o2.frequency.value=f/2;
+    lp.type='lowpass';lp.frequency.setValueAtTime(500,t);lp.frequency.linearRampToValueAtTime(1600,t+.12);lp.frequency.linearRampToValueAtTime(700,t+d);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22,t+.05);g.gain.setValueAtTime(.2,t+d-.12);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    if(i===3){const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=6;lg.gain.value=f*.03;lfo.connect(lg);lg.connect(o.frequency);lfo.start(t+.2);lfo.stop(t+d)}
+    const g2=ac.createGain();g2.gain.value=.25;o.connect(lp);o2.connect(g2);g2.connect(lp);lp.connect(g);g.connect(master);o.start(t);o2.start(t);o.stop(t+d+.05);o2.stop(t+d+.05);
+  });
 }
+function blip(){if(!ac||store.muted)return;const t=ac.currentTime;[[660,0],[440,.09]].forEach(([f,o])=>{const s=ac.createOscillator(),g=ac.createGain();s.type='sine';s.frequency.value=f;g.gain.setValueAtTime(.0001,t+o);g.gain.exponentialRampToValueAtTime(.18,t+o+.01);g.gain.exponentialRampToValueAtTime(.0001,t+o+.12);s.connect(g);g.connect(master);s.start(t+o);s.stop(t+o+.15)})}
 
 /* ---------- canvas ---------- */
 const cv=$('#cv'),ctx=cv.getContext('2d');
@@ -330,8 +383,7 @@ function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r)
 
 /* ---------- game state ---------- */
 let S=null;
-const now=()=>performance.now();
-function fresh(mode){return{mode,tiles:[],scroll:0,speed:0,started:false,over:false,paused:false,score:0,cleared:0,genEnd:0,genRow:0,loopIdx:0,revived:false,holds:new Map(),fx:[],texts:[],fail:null,rew:null,offset:0}}
+function fresh(mode,tier){return{mode,tier:tier||'medium',tiles:[],scroll:0,speed:0,started:false,over:false,paused:false,score:0,cleared:0,genEnd:0,genRow:0,loopIdx:0,revived:false,holds:new Map(),fx:[],texts:[],fail:null,rew:null,offset:0}}
 const by=t=>H-(t.r-S.scroll)*rowH;
 function pickLane(r){
   const busy=new Set(),T=S.tiles;
@@ -339,18 +391,17 @@ function pickLane(r){
   let l,g=0;do{l=Math.random()*4|0}while(busy.has(l)&&++g<30);return l;
 }
 function add(r,len,m){S.tiles.push({r,len,hold:len>=2,lane:pickLane(r),m:m||null,hit:false,fill:0})}
-
 function appendLoop(){let r=S.genEnd;for(const n of S.song.seq){add(r,n.d,n.m);r+=n.d}S.genEnd=r}
 
 function showGame(){
-  $('#game').hidden=false;document.body.style.overflow='hidden';
+  closeSheets();$('#game').hidden=false;document.body.style.overflow='hidden';
   ['#ready','#pause','#result'].forEach(s=>$(s).hidden=true);
   $('#nudge').hidden=S.mode!=='along';
   requestAnimationFrame(resize);hud();
 }
-function startSong(i){
-  stopPoll();ensureAudio();S=fresh('song');S.cfg={song:i};S.song=SONGS[i];S.loopLen=S.song.len;
-  S.speed=S.song.speed*SP[store.speed];appendLoop();S.scroll=-.6;S.startTile=S.tiles[0];showGame();
+function startSong(i,tier){
+  stopPoll();ensureAudio();S=fresh('song',tier);S.cfg={song:i};S.song=SONGS[i];S.loopLen=S.song.len;
+  S.speed=S.song.speed*TIERS[S.tier].speed;appendLoop();S.scroll=-.6;S.startTile=S.tiles[0];showGame();
 }
 
 function progress(){if(!S)return 0;if(S.mode==='song')return S.cleared/S.loopLen;if(S.mode==='file')return Math.min(1,S.cleared/S.fileEnd);return S.sp?(S.spProg||0):0}
@@ -382,23 +433,33 @@ function fail(t,wrong){
   if(S.over)return;S.over=true;S.fail={t,wrong,at:now()};S.rew=t?t.r-1.2:null;
   for(const id of [...S.holds.keys()])endHold(id);
   if(S.mode==='file')fileStop();
+  if(S.sp)api('/me/player/pause',{method:'PUT'}).catch(()=>{});
   failSound();try{navigator.vibrate&&navigator.vibrate(160)}catch(e){}
-  setTimeout(()=>results(false),1100);
+  setTimeout(()=>results(false),1300);
 }
-function finish(){if(S.over)return;S.over=true;S.done=true;for(const id of [...S.holds.keys()])endHold(id);fileStop();setTimeout(()=>results(true),400)}
+function finish(){if(S.over)return;S.over=true;S.done=true;for(const id of [...S.holds.keys()])endHold(id);fileStop();stopPoll();setTimeout(()=>results(true),400)}
 
+function logHist(st,cr){
+  const e={k:S.mode==='song'?'song':S.sp?'sp':S.mode==='file'?'file':'tap',tier:S.tier,score:S.score,stars:st,crowns:cr,at:Date.now()};
+  if(S.mode==='song'){e.id=S.song.id;e.i=S.cfg.song;e.name=S.song.name;e.sub=S.song.by}
+  else if(S.sp){e.id=S.sp.id;e.name=S.sp.name;e.sub=S.sp.artist;e.img=S.sp.img?S.sp.img.url:'';e.dur=S.sp.dur}
+  else if(S.mode==='file'){e.name=S.fileName;e.sub='Song file'}
+  else{e.name='Play-along';e.sub=Math.round(S.cfg.bpm)+' BPM'}
+  store.hist.unshift(e);store.hist=store.hist.slice(0,40);save();renderHist();
+}
 function results(done){
   const [st,cr]=rank();let best='';
-  if(S.mode==='song'){
-    const id=S.song.id,b=store.best[id]||{score:0,stars:0,crowns:0},isNew=S.score>b.score;
-    store.best[id]={score:Math.max(b.score,S.score),stars:Math.max(b.stars,st),crowns:Math.max(b.crowns,cr)};save();renderList();
-    best=isNew?'New best!':'Best '+b.score;
-  }else if(S.sp){
-    const id='sp:'+S.sp.id,b=store.best[id]||{score:0};store.best[id]={score:Math.max(b.score,S.score),stars:Math.max(b.stars||0,st)};save();
-    best=S.score>b.score?'New best!':'Best '+b.score;
+  const key=S.mode==='song'?S.song.id:S.sp?'sp:'+S.sp.id:null;
+  if(key&&S.score>0){
+    const k=key+'|'+S.tier,b=store.best[k]||{score:0,stars:0,crowns:0},isNew=S.score>b.score;
+    store.best[k]={score:Math.max(b.score,S.score),stars:Math.max(b.stars,st),crowns:Math.max(b.crowns,cr)};
+    best=(isNew?'New best on ':'Best on ')+TIERS[S.tier].label+': '+Math.max(b.score,S.score);
   }
+  if(S.score>0)logHist(st,cr);else save();
+  renderList();
   $('#rWhy').textContent=done?'Song complete':(S.fail&&S.fail.wrong?'Wrong spot':'Missed a tile');
   $('#rName').textContent=S.mode==='song'?S.song.name:S.mode==='file'?S.fileName:S.sp?S.sp.name:'Play-along';
+  const q=$('#rQuip');q.hidden=done;if(!done)q.textContent=QUIPS[Math.random()*QUIPS.length|0];
   $('#rScore').textContent=S.score;
   $('#rIcons').innerHTML=scored()?icons(st,cr):'';
   $('#rBest').textContent=best;
@@ -406,7 +467,6 @@ function results(done){
   $('#result').hidden=false;
 }
 
-/* re-arm after revive or pause: next tile becomes the start point */
 function rearm(){
   for(const id of [...S.holds.keys()])endHold(id);
   const nx=S.tiles.find(t=>!t.hit);
@@ -419,19 +479,28 @@ function rearm(){
     const sc=(now()/1000-S.t0)*S.bps-.75;S.tiles=S.tiles.filter(t=>t.hit);S.genRow=Math.ceil(sc)+5;S.scroll=sc;S.started=true;
   }
 }
-function revive(){$('#result').hidden=true;S.revived=true;S.over=false;S.fail=null;S.rew=null;if(S.mode==='file')S.offset=1e9;rearm()}
+async function spResumeAlign(){
+  try{await api('/me/player/play',{method:'PUT'})}catch(e){}
+  await sleep(700);try{const st=await spNow();if(st&&S&&S.sp&&st.id===S.sp.id){spSt=st;spAlign(true)}}catch(e){}
+}
+async function revive(){
+  $('#result').hidden=true;S.revived=true;S.over=false;S.fail=null;S.rew=null;
+  if(S.mode==='file')S.offset=1e9;
+  if(S.sp){S.paused=true;await spResumeAlign();S.paused=false;stopPoll();pollT=setInterval(spSync,8000)}
+  rearm();
+}
 function restart(){
   $('#result').hidden=true;$('#pause').hidden=true;
-  if(S.mode==='song')startSong(S.cfg.song);else if(S.mode==='file')startFile(S.an,S.fileName);else if(S.sp)spReplay(S.sp);else startAlong(S.cfg.bpm,S.cfg.t0);
+  if(S.mode==='song')startSong(S.cfg.song,S.tier);else if(S.mode==='file')startFile(S.raw,S.fileName,S.tier);else if(S.sp)spStart(S.sp,S.tier);else startAlong(S.cfg.bpm,S.cfg.t0,null,S.tier);
 }
-function quit(){stopPoll();if(S&&S.mode==='file')fileStop();if(S&&S.sp)api('/me/player/pause',{method:'PUT'}).catch(()=>{});S=null;$('#game').hidden=true;document.body.style.overflow=''}
-function pause(){
-  if(!S||S.over||!S.started||S.paused)return;S.paused=true;
+function quit(){stopPoll();if(S&&S.mode==='file')fileStop();if(S&&S.sp&&!S.over)api('/me/player/pause',{method:'PUT'}).catch(()=>{});S=null;$('#game').hidden=true;document.body.style.overflow=''}
+function pause(fromSpotify){
+  if(!S||S.over||!S.started||S.paused)return;S.paused=true;blip();
   if(S.mode==='file'){S.offset=Math.max(0,ac.currentTime-S.t0-1.5);fileStop()}
-  if(S.sp&&!S.spStopped)api('/me/player/pause',{method:'PUT'}).catch(()=>{});S.spStopped=false;
+  if(S.sp&&!fromSpotify)api('/me/player/pause',{method:'PUT'}).catch(()=>{});
   $('#pause').hidden=false;
 }
-function resume(){$('#pause').hidden=true;S.paused=false;if(S.sp){api('/me/player/play',{method:'PUT'}).catch(()=>{});setTimeout(spSync,900)}rearm()}
+async function resume(){$('#pause').hidden=true;if(S.sp)await spResumeAlign();S.paused=false;rearm()}
 
 /* ---------- input ---------- */
 function tap(x,y,id){
@@ -467,7 +536,7 @@ function update(dt){
   }else{
     S.scroll=(now()/1000-S.t0)*S.bps-.75;
     if(S.sp&&spSt){const pos=spPos(now());S.spProg=Math.min(1,pos/S.sp.dur);if(pos>=S.sp.dur-400){finish();return}}
-    while(S.genRow<S.scroll+7){const j=S.genRow;if(j%8===6){add(j,2);S.genRow+=2}else{add(j,1);S.genRow++}}
+    genAlong();
   }
   for(const [id,t] of S.holds){t.fill=Math.max(t.fill,Math.min(1,(S.scroll-t.r+.9)/t.len));if(t.fill>=1)endHold(id)}
   for(const t of S.tiles){if(t.r>S.scroll)break;if(!t.hit&&S.scroll>t.r+.5){fail(t);return}}
@@ -504,19 +573,37 @@ function draw(){
 function frame(){const t=now(),dt=Math.min(.05,(t-last)/1000);last=t;if(!$('#game').hidden){update(dt);draw()}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 
+/* ---------- play-along engine (Spotify or tapped tempo) ---------- */
+function alongShape(bpm,tier){
+  if(tier==='easy')return{rb:bpm>150?4:2,extra:0};
+  if(tier==='medium')return{rb:bpm>150?2:1,extra:0};
+  if(tier==='hard')return bpm>160?{rb:2,extra:.5}:{rb:1,extra:.35};
+  return bpm>140?{rb:1,extra:.6}:{rb:.5,extra:0};
+}
+function genAlong(){
+  while(S.genRow<S.scroll+7){
+    const j=S.genRow;
+    if(j%8===6&&S.tier!=='extreme'){add(j,2);S.genRow+=2;continue}
+    add(j,1);
+    if(S.shape.extra&&j%8!==5&&Math.random()<S.shape.extra)add(j+.5,1);
+    S.genRow++;
+  }
+}
+function startAlong(bpm,t0,sp,tier){
+  stopPoll();S=fresh('along',tier);S.cfg={bpm,t0};S.sp=sp||null;S.shape=alongShape(bpm,S.tier);S.bps=bpm/60/S.shape.rb;S.t0=t0;
+  const sc=(now()/1000-t0)*S.bps-.75;S.scroll=sc;S.genRow=Math.ceil(sc)+5;S.started=true;showGame();toast(TIERS[S.tier].label);
+  if(S.sp)pollT=setInterval(spSync,8000);
+}
+
 /* ---------- song file mode ---------- */
-function analyze(buf,level){
+function analyzeRaw(buf){
   const sr=buf.sampleRate,hop=512,a=buf.getChannelData(0),b2=buf.numberOfChannels>1?buf.getChannelData(1):null;
   const n=Math.floor(a.length/hop),fps=sr/hop,env=new Float32Array(n),on=new Float32Array(n);
   for(let i=0;i<n;i++){let s=0;const o=i*hop;for(let j=0;j<hop;j+=2){const v=b2?(a[o+j]+b2[o+j])*.5:a[o+j];s+=v*v}env[i]=Math.sqrt(s/(hop/2))}
   for(let i=1;i<n;i++)on[i]=Math.max(0,env[i]-env[i-1]);
   const N=Math.min(n,Math.floor(fps*90)),st=Math.min(Math.floor(fps*15),Math.max(0,n-N));
   let bs=-1,bpm=120;
-  for(let t=70;t<=180;t+=.5){
-    const L=60*fps/t;let s=0;
-    for(let i=st;i<st+N-L-2;i++){const k=i+L,k0=k|0,f=k-k0;s+=on[i]*(on[k0]*(1-f)+on[k0+1]*f)}
-    s*=Math.exp(-.5*(Math.log2(t/120)/.9)**2);if(s>bs){bs=s;bpm=t}
-  }
+  for(let t=70;t<=180;t+=.5){const L=60*fps/t;let s=0;for(let i=st;i<st+N-L-2;i++){const k=i+L,k0=k|0,f=k-k0;s+=on[i]*(on[k0]*(1-f)+on[k0+1]*f)}s*=Math.exp(-.5*(Math.log2(t/120)/.9)**2);if(s>bs){bs=s;bpm=t}}
   const P=60*fps/bpm;let bp=0,bph=-1;
   for(let ph=0;ph<P;ph+=.5){let s=0;for(let k=ph;k<n-1;k+=P){const i=Math.round(k);s+=Math.max(on[i]||0,on[i+1]||0,on[i-1]||0)}if(s>bph){bph=s;bp=ph}}
   const gP=bpm>135?P*2:P;
@@ -524,23 +611,27 @@ function analyze(buf,level){
   const lvl=k=>{let s=0,c=0;const m=Math.round(k);for(let i=m-3;i<=m+3;i++)if(i>=0&&i<n){s+=env[i];c++}return c?s/c:0};
   const sorted=Array.from(env).filter((v,i)=>i%8===0).sort((x,y)=>x-y),sil=(sorted[sorted.length>>1]||0)*.25;
   const pts=[];for(let k=bp;k<n;k+=gP)pts.push(k);
-  const ss=pts.map(str),q=[...ss].sort((x,y)=>x-y),q25=q[Math.floor(q.length*.25)]||0,q75=q[Math.floor(q.length*.75)]||0;
-  const out=[],base=bp/gP;
-  for(let j=0;j<pts.length;j++){
-    const k=pts[j];if(lvl(k)<sil)continue;
-    if(level!=='fast'&&j+1<pts.length&&ss[j+1]<q25&&lvl(pts[j+1])>=sil&&ss[j]>=q25){out.push({r:base+j,len:2});j++;continue}
-    if(level==='chill'&&ss[j]<q25)continue;
-    out.push({r:base+j,len:1});
-    if(level==='fast'&&str(k+gP/2)>q75)out.push({r:base+j+.5,len:1});
-  }
-  return{bpm:Math.round(bpm),rps:fps/gP,dur:buf.duration,buf,tiles:out};
+  const ss=pts.map(str),q=[...ss].sort((x,y)=>x-y),qa=f=>q[Math.floor(q.length*f)]||0;
+  return{bpm:Math.round(bpm),rps:fps/gP,dur:buf.duration,buf,pts,ss,q25:qa(.25),q40:qa(.4),q75:qa(.75),base:bp/gP,gP,str,lvl,sil};
 }
-function startFile(an,name){
-  stopPoll();S=fresh('file');S.an=an;S.fileName=name;S.bps=an.rps;S.dur=an.dur;S.buf=an.buf;
-  for(const t of an.tiles)add(t.r,t.len);
+function tilesFor(R,tier){
+  const out=[];
+  for(let j=0;j<R.pts.length;j++){
+    const k=R.pts[j];if(R.lvl(k)<R.sil)continue;
+    if(tier==='easy'){if(j%2)continue;out.push({r:R.base+j,len:1});continue}
+    if(tier==='medium'&&j+1<R.pts.length&&R.ss[j+1]<R.q25&&R.lvl(R.pts[j+1])>=R.sil&&R.ss[j]>=R.q25){out.push({r:R.base+j,len:2});j++;continue}
+    out.push({r:R.base+j,len:1});
+    if(tier==='hard'&&R.str(k+R.gP/2)>R.q75)out.push({r:R.base+j+.5,len:1});
+    if(tier==='extreme'&&R.str(k+R.gP/2)>R.q40)out.push({r:R.base+j+.5,len:1});
+  }
+  return out;
+}
+function startFile(R,name,tier){
+  stopPoll();S=fresh('file',tier);S.raw=R;S.fileName=name;S.bps=R.rps;S.dur=R.dur;S.buf=R.buf;
+  for(const t of tilesFor(R,S.tier))add(t.r,t.len);
   const lt=S.tiles[S.tiles.length-1];S.fileEnd=lt?lt.r+lt.len:1;
   S.offset=0;S.scroll=-1.2*S.bps-.75;showGame();
-  $('#readyBtn').textContent='Tap to start';$('#readyNote').textContent=`${name} · about ${an.bpm} BPM · ${S.tiles.length} tiles`;$('#ready').hidden=false;
+  $('#readyBtn').textContent='Tap to start';$('#readyNote').textContent=`${name} · ${TIERS[S.tier].label} · ${S.tiles.length} tiles`;$('#ready').hidden=false;
 }
 function filePlay(off){
   ensureAudio();const src=ac.createBufferSource();src.buffer=S.buf;src.connect(ac.destination);
@@ -552,30 +643,24 @@ $('#fileBtn').addEventListener('pointerdown',ensureAudio);
 $('#fileBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file').click()}});
 $('#file').addEventListener('change',async e=>{
   const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
-  ensureAudio();const L=$('#loading');$('#loadMsg').textContent='Reading song';L.hidden=false;
+  ensureAudio();const L=$('#loading');$('#loadMsg').textContent='Reading song';$('#loadSub').textContent='This takes a few seconds for a long song.';L.hidden=false;
   try{
     const arr=await f.arrayBuffer();
     const buf=await new Promise((res,rej)=>{const p=ac.decodeAudioData(arr,res,rej);if(p&&p.catch)p.catch(rej)});
-    $('#loadMsg').textContent='Finding the beat';await new Promise(r=>setTimeout(r,40));
-    const an=analyze(buf,store.speed);L.hidden=true;
-    if(!an.tiles.length)throw new Error('quiet');
-    startFile(an,f.name.replace(/\.[^.]+$/,''));
-  }catch(err){L.hidden=true;$('#loadMsg').textContent='';showMsg('That file could not be played. Try an MP3 or M4A song you have saved on your phone.')}
+    $('#loadMsg').textContent='Finding the beat';await sleep(40);
+    const R=analyzeRaw(buf);L.hidden=true;
+    if(!tilesFor(R,'medium').length)throw new Error('quiet');
+    openPre({k:'file',R,name:f.name.replace(/\.[^.]+$/,'')});
+  }catch(err){L.hidden=true;showMsg('That file could not be played. Try an MP3 or M4A song saved on your phone.')}
 });
-function showMsg(m){const L=$('#loading');$('#loadMsg').textContent=m;L.querySelector('p').textContent='Tap anywhere to close.';L.hidden=false;L.onclick=()=>{L.hidden=true;L.onclick=null;L.querySelector('p').textContent='This takes a few seconds for a long song.'}}
+function showMsg(m){const L=$('#loading');$('#loadMsg').textContent=m;$('#loadSub').textContent='Tap anywhere to close.';L.hidden=false;L.onclick=()=>{L.hidden=true;L.onclick=null}}
 
-/* ---------- play-along mode ---------- */
-let taps=[];
-function bpmFromTaps(){if(taps.length<2)return 0;const iv=[];for(let i=Math.max(1,taps.length-8);i<taps.length;i++)iv.push(taps[i]-taps[i-1]);iv.sort((a,b)=>a-b);return 60/iv[iv.length>>1]}
-function padUI(){const b=bpmFromTaps();$('#bpm').textContent=taps.length>=2?Math.round(b):'--';$('#padHint').textContent=taps.length<4?`Tap on the beat (${taps.length}/4)`:'BPM · keep tapping to refine';$('#alongGo').disabled=taps.length<4}
-$('#pad').addEventListener('pointerdown',e=>{e.preventDefault();const t=now()/1000;if(taps.length&&t-taps[taps.length-1]>2)taps=[];taps.push(t);const p=$('#pad');p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),80);padUI()});
-$('#padReset').addEventListener('click',()=>{taps=[];padUI()});
 /* ---------- Spotify ---------- */
 const SP_ID='0fe8059efee6470f94069b4472961b26';
 const SP_REDIRECT=location.origin+location.pathname;
-const SP_SCOPES='user-read-playback-state user-modify-playback-state user-read-currently-playing';
+const SP_SCOPES='user-read-playback-state user-modify-playback-state user-read-currently-playing playlist-read-private playlist-read-collaborative';
 class SpErr extends Error{constructor(code,msg){super(msg);this.code=code}}
-let tok=null,spSt=null,ALT=null,alongPollT=0;
+let tok=null,spSt=null;
 try{tok=JSON.parse(localStorage.getItem('keyfall.sp')||'null')}catch(e){}
 const saveTok=()=>{try{tok?localStorage.setItem('keyfall.sp',JSON.stringify(tok)):localStorage.removeItem('keyfall.sp')}catch(e){}};
 const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -595,7 +680,7 @@ async function tokenReq(body){
   const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(body)});
   let d={};try{d=await r.json()}catch(e){}
   if(!r.ok)throw new SpErr(r.status,d.error_description||d.error||'Sign-in failed');
-  tok={a:d.access_token,r:d.refresh_token||(tok&&tok.r),e:Date.now()+((d.expires_in||3600)-60)*1000};saveTok();
+  tok={a:d.access_token,r:d.refresh_token||(tok&&tok.r),e:Date.now()+((d.expires_in||3600)-60)*1000,s:d.scope||(tok&&tok.s)||''};saveTok();
 }
 async function spCallback(){
   const q=new URLSearchParams(location.search);if(!q.has('code')&&!q.has('error'))return;
@@ -613,7 +698,7 @@ async function token(){
 }
 async function api(path,opt={}){
   for(let i=0;i<3;i++){
-    const r=await fetch('https://api.spotify.com/v1'+path,{method:opt.method||'GET',body:opt.body,headers:Object.assign({Authorization:'Bearer '+await token()},opt.body?{'Content-Type':'application/json'}:{})});
+    const r=await fetch(path.startsWith('http')?path:'https://api.spotify.com/v1'+path,{method:opt.method||'GET',body:opt.body,headers:Object.assign({Authorization:'Bearer '+await token()},opt.body?{'Content-Type':'application/json'}:{})});
     if(r.status===204||r.status===202)return null;
     if(r.status===401&&i===0){tok.e=0;continue}
     let d=null;const t=await r.text();try{d=t?JSON.parse(t):null}catch(e){}
@@ -633,100 +718,214 @@ async function spNow(){
   return{id:d.item.id,dur:d.item.duration_ms,pos:d.progress_ms||0,at:(a+b)/2,playing:!!d.is_playing};
 }
 const spPos=p=>!spSt?0:spSt.playing?spSt.pos+(p-spSt.at):spSt.pos;
-async function spPlay(tr){
+async function spPlay(tr,pos){
   const dv=await api('/me/player/devices'),list=(dv&&dv.devices)||[];
   const d=list.find(x=>x.is_active)||list.find(x=>x.type==='Smartphone')||list[0];
   if(!d)throw new SpErr(404,'NODEV');
-  await api('/me/player/play?device_id='+encodeURIComponent(d.id),{method:'PUT',body:JSON.stringify({uris:[tr.uri],position_ms:0})});
+  await api('/me/player/play?device_id='+encodeURIComponent(d.id),{method:'PUT',body:JSON.stringify({uris:[tr.uri],position_ms:Math.max(0,Math.round(pos||0))})});
 }
+function spAlign(force){
+  if(!S||!S.sp)return;const s=store.sbpm[S.sp.id];if(!s)return;
+  const beat=60/s.bpm,cand=now()/1000-mod(spPos(now())-(s.phase||0),beat*1000)/1000,d=mod(cand-S.t0+beat/2,beat)-beat/2;
+  if(force||Math.abs(d)<.3){S.t0+=d;S.cfg.t0=S.t0}
+}
+async function spSync(){
+  if(!S||!S.sp||S.over||S.paused)return;let st;try{st=await spNow()}catch(e){return}
+  if(!S||!S.sp||S.over||S.paused)return;
+  if(!st||st.id!==S.sp.id){finish();return}
+  spSt=st;if(!st.playing){pause(true);return}
+  spAlign(false);
+}
+
+/* tempo lookup: ReccoBeats by Spotify ID, then Deezer by name */
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
+let jpN=0;
+function jsonp(url){return new Promise((res,rej)=>{const cb='kfjp'+(++jpN),s=document.createElement('script');const done=()=>{delete window[cb];s.remove()};window[cb]=d=>{done();res(d)};s.onerror=()=>{done();rej(new Error('jsonp'))};s.src=url+(url.includes('?')?'&':'?')+'output=jsonp&callback='+cb;document.head.appendChild(s);setTimeout(()=>{if(window[cb]){window[cb]=()=>{};s.remove();rej(new Error('timeout'))}},7000)})}
+const normBpm=b=>{b=+b;if(!b||!isFinite(b))return 0;while(b<70)b*=2;while(b>185)b/=2;return Math.round(b*10)/10};
+const cleanName=n=>String(n).replace(/\s*[-–]\s*(remaster|live|radio|single|mono|stereo|feat|from).*$/i,'').replace(/\s*[\(\[].*?[\)\]]/g,'').trim();
+async function tempoRecco(id){
+  const j=await withTimeout(fetch('https://api.reccobeats.com/v1/track?ids='+encodeURIComponent(id)).then(r=>r.ok?r.json():null),7000);
+  const t=j&&j.content&&j.content[0];if(!t||!t.id)return 0;
+  const f=await withTimeout(fetch('https://api.reccobeats.com/v1/track/'+encodeURIComponent(t.id)+'/audio-features').then(r=>r.ok?r.json():null),7000);
+  return normBpm(f&&f.tempo);
+}
+async function tempoDeezer(tr){
+  const artist=(tr.artist||'').split(',')[0].trim(),name=cleanName(tr.name);
+  const s=await jsonp('https://api.deezer.com/search?limit=3&q='+encodeURIComponent(`artist:"${artist}" track:"${name}"`));
+  const hit=s&&s.data&&s.data[0];if(!hit)return 0;
+  const t=await jsonp('https://api.deezer.com/track/'+hit.id);return normBpm(t&&t.bpm);
+}
+async function getTempo(tr){
+  const c=store.sbpm[tr.id];if(c&&c.bpm)return c;
+  let bpm=0,src='';
+  try{bpm=await tempoRecco(tr.id);src='ReccoBeats'}catch(e){}
+  if(!bpm){try{bpm=await tempoDeezer(tr);src='Deezer'}catch(e){}}
+  if(!bpm)return null;
+  store.sbpm[tr.id]={bpm,phase:0,src};save();return store.sbpm[tr.id];
+}
+
+/* Spotify browse UI */
+let listMode=null,listItems=[],listNext=null;
 function spUI(){
-  if(!SP_ID){$('#spText').textContent='Spotify needs the Keyfall app key before it can connect. Until then, use play-along: start a song in Spotify and tap the beat.';$('#spLogin').hidden=true;$('#spOut').hidden=false;$('#spIn').hidden=true;return}
-  $('#spLogin').hidden=false;$('#spOut').hidden=!!tok;$('#spIn').hidden=!tok;
-  if(tok)api('/me').then(d=>{if(d)$('#spWho').textContent='Connected as '+(d.display_name||d.id)}).catch(e=>{if(e.code===403)spMsg(spErrText(e))});
+  $('#spOut').hidden=!!tok;$('#spIn').hidden=!tok;$('#spText').hidden=!!tok;
+  if(tok){api('/me').then(d=>{if(d)$('#spWho').textContent='Connected as '+(d.display_name||d.id)}).catch(e=>{if(e.code===403)spMsg(spErrText(e))});if(!listMode)loadGenre(0)}
 }
-$('#spLogin').addEventListener('click',()=>{spMsg('');spLogin().catch(e=>spMsg('Could not start Spotify sign-in.'))});
-$('#spLogout').addEventListener('click',()=>{tok=null;saveTok();$('#spList').innerHTML='';spUI()});
-let spResults=[];
-$('#spForm').addEventListener('submit',async e=>{
-  e.preventDefault();const q=$('#spQ').value.trim();if(!q)return;spMsg('');$('#spList').innerHTML='<li><small>Searching…</small></li>';
-  try{
-    const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(q)),items=(d&&d.tracks&&d.tracks.items)||[];
-    spResults=items.filter(Boolean).map(t=>({id:t.id,uri:t.uri,name:t.name,artist:(t.artists||[]).map(a=>a.name).join(', '),img:((t.album&&t.album.images)||[]).slice(-1)[0],dur:t.duration_ms}));
-    $('#spList').innerHTML=spResults.length?spResults.map((t,i)=>{const s=store.sbpm[t.id];return `<li><button data-i="${i}"><img alt="" src="${esc(t.img?t.img.url:'')}"><span><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></span><em>${s?Math.round(s.bpm)+' BPM':''}</em></button></li>`}).join(''):'<li><small>No songs found.</small></li>';
-  }catch(err){$('#spList').innerHTML='';spMsg(spErrText(err))}
+$('#genres').innerHTML=GENRES.map((g,i)=>`<button data-g="${i}" aria-pressed="false">${g.l}</button>`).join('');
+$('#spLogin').addEventListener('click',()=>{spMsg('');spLogin().catch(()=>spMsg('Could not start Spotify sign-in.'))});
+$('#spLogout').addEventListener('click',()=>{tok=null;saveTok();listMode=null;$('#spList').innerHTML='';spUI()});
+document.querySelector('.tabs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-tab]');if(!b)return;const t=b.dataset.tab;
+  document.querySelectorAll('.tabs [data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
+  document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==t);
+  spMsg('');
+  if(t==='playlists')loadPlaylists();else if(t==='genres'){const on=document.querySelector('#genres [aria-pressed=true]');loadGenre(on?+on.dataset.g:0)}else{$('#spList').innerHTML='';$('#spMore').hidden=true;$('#spQ').focus()}
 });
-$('#spList').addEventListener('click',async e=>{
-  const b=e.target.closest('button[data-i]');if(!b)return;const tr=spResults[+b.dataset.i];if(!tr)return;
-  spMsg('');b.style.opacity=.5;
-  try{await spPlay(tr);await sleep(700);openAlong(tr)}catch(err){spMsg(spErrText(err))}finally{b.style.opacity=''}
+function trackFrom(t){return t&&t.id&&t.uri&&t.type!=='episode'?{id:t.id,uri:t.uri,name:t.name,artist:(t.artists||[]).map(a=>a.name).join(', '),img:((t.album&&t.album.images)||[]).slice(-1)[0],big:((t.album&&t.album.images)||[])[0],dur:t.duration_ms}:null}
+function renderTracks(append){
+  const html=listItems.map((t,i)=>{const s=store.sbpm[t.id],b=bestOf('sp:'+t.id);return `<li><button class="it" data-t="${i}"><img alt="" src="${esc(t.img?t.img.url:'')}"><span><b>${esc(t.name)}</b><small>${esc(t.artist)}</small></span><em>${b.score?`<span class="icons">${icons(b.stars,b.crowns)}</span>`:''}${s?Math.round(s.bpm)+' BPM':''}</em></button></li>`}).join('');
+  $('#spList').innerHTML=html||'<li class="note">No songs found.</li>';
+  $('#spMore').hidden=!listNext;
+}
+async function runSearch(q,offset){
+  const d=await api('/search?type=track&limit=10&offset='+(offset||0)+'&q='+encodeURIComponent(q));
+  const items=((d&&d.tracks&&d.tracks.items)||[]).map(trackFrom).filter(Boolean);
+  listNext=items.length===10&&(offset||0)<90?()=>runSearch(q,(offset||0)+10):null;
+  return items;
+}
+async function loadList(fn,append){
+  if(!append){$('#spList').innerHTML='<li class="note">Loading…</li>';listItems=[]}
+  try{const items=await fn();listItems=append?listItems.concat(items):items;renderTracks()}catch(err){if(!append)$('#spList').innerHTML='';spMsg(spErrText(err))}
+}
+function loadGenre(i){
+  document.querySelectorAll('#genres button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===i));
+  listMode='genre';loadList(()=>runSearch(GENRES[i].q,0));
+}
+$('#genres').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){spMsg('');loadGenre(+b.dataset.g)}});
+$('#spForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#spQ').value.trim();if(!q)return;spMsg('');listMode='search';loadList(()=>runSearch(q,0))});
+$('#spMore').addEventListener('click',()=>{if(listNext){const f=listNext;loadList(f,true)}});
+async function loadPlaylists(){
+  listMode='playlists';$('#spMore').hidden=true;$('#plHead').innerHTML='';
+  if(!tok.s||!tok.s.includes('playlist-read-private')){
+    $('#spList').innerHTML='<li class="note">Keyfall needs one more permission to see your playlists.</li>';
+    $('#plHead').innerHTML='<button class="btn" id="reconn">Reconnect Spotify</button>';$('#reconn').onclick=()=>spLogin();return;
+  }
+  $('#spList').innerHTML='<li class="note">Loading your playlists…</li>';
+  try{
+    const d=await api('/me/playlists?limit=50'),pls=((d&&d.items)||[]).filter(Boolean);
+    $('#spList').innerHTML=pls.length?pls.map(p=>{const im=(p.images||[]).slice(-1)[0];const n=(p.items&&p.items.total)||(p.tracks&&p.tracks.total)||'';return `<li><button class="it" data-pl="${esc(p.id)}" data-pn="${esc(p.name)}">${im?`<img alt="" src="${esc(im.url)}">`:'<span class="ph">♪</span>'}<span><b>${esc(p.name)}</b><small>${n?n+' songs':'Playlist'}</small></span><em>›</em></button></li>`}).join(''):'<li class="note">No playlists found on this account.</li>';
+  }catch(err){$('#spList').innerHTML='';spMsg(spErrText(err))}
+}
+async function openPlaylist(id,name){
+  $('#plHead').innerHTML=`<button class="ghost" id="plBack">← Playlists</button><b>${esc(name)}</b>`;$('#plBack').onclick=loadPlaylists;
+  listMode='playlist';
+  const page=async off=>{const d=await api('/playlists/'+encodeURIComponent(id)+'/items?limit=50&offset='+off);const items=((d&&d.items)||[]).map(x=>trackFrom(x&&(x.item||x.track))).filter(Boolean);listNext=d&&d.next?()=>page(off+50):null;return items};
+  await loadList(()=>page(0));
+  if(!listItems.length&&!$('#spErr').textContent)$('#spList').innerHTML='<li class="note">Spotify didn\'t return songs for this playlist. Spotify only lets this kind of app read playlists you made or collaborate on.</li>';
+}
+$('#spList').addEventListener('click',e=>{
+  const pl=e.target.closest('[data-pl]');if(pl){spMsg('');openPlaylist(pl.dataset.pl,pl.dataset.pn);return}
+  const b=e.target.closest('[data-t]');if(!b)return;const tr=listItems[+b.dataset.t];if(tr){spMsg('');openPre({k:'sp',tr})}
 });
 
-/* ---------- play-along sheet ---------- */
-function openAlong(tr){
-  ALT=tr||null;taps=[];padUI();spMsg('','#alongErr');
-  $('#alongTrack').hidden=!tr;$('#alongSteps').hidden=!!tr;
-  const s=tr&&store.sbpm[tr.id];
-  $('#alongSaved').hidden=!s;if(s)$('#alongSaved').textContent=`Start with saved tempo (${Math.round(s.bpm)} BPM)`;
-  if(tr){$('#atName').textContent=tr.name;$('#atArtist').textContent=tr.artist+' · playing in Spotify';$('#atImg').src=tr.img?tr.img.url:'';
-    $('#padHint').textContent=s?'Or tap the beat to set it again':'Tap on the beat (0/4)';
-    clearInterval(alongPollT);const poll=()=>spNow().then(st=>{if(st)spSt=st}).catch(()=>{});poll();alongPollT=setInterval(poll,2500);}
+/* ---------- pre-song preview sheet ---------- */
+let PRE=null,preTimers=[];
+function closeSheets(){$('#pre').hidden=true;$('#along').hidden=true;preTimers.forEach(clearTimeout);preTimers=[]}
+function preStatus(m){$('#preStatus').textContent=m||''}
+function renderLevels(bestKey,enabled){
+  $('#preLv').innerHTML=TK.map(t=>{const b=bestKey?store.best[bestKey+'|'+t]:null;return `<button data-t="${t}" ${enabled?'':'disabled'}><span><b>${TIERS[t].label}</b><small>${TIERS[t].desc}</small></span><span style="display:grid;justify-items:end;gap:2px"><span class="icons">${icons(b?b.stars:0,b?b.crowns:0)}</span><small>${b&&b.score?'Best '+b.score:''}</small></span></button>`}).join('');
+}
+function openPre(item){
+  closeSheets();PRE=item;ensureAudio();preStatus('');
+  const cov=$('#preCover'),chips=[];
+  if(item.k==='song'){
+    const s=SONGS[item.i];cov.innerHTML=NOTE_SVG;$('#preName').textContent=s.name;$('#preSub').textContent=s.by;
+    chips.push(s.seq.length+' tiles','Built-in piano');renderLevels(s.id,true);
+    let t=0;s.seq.slice(0,10).forEach(n=>{preTimers.push(setTimeout(()=>note(n.m,1.2),t));t+=360*n.d});
+  }else if(item.k==='file'){
+    cov.innerHTML=NOTE_SVG;$('#preName').textContent=item.name;$('#preSub').textContent='Song file from your phone';
+    chips.push('About '+item.R.bpm+' BPM',fmtTime(item.R.dur*1000));renderLevels(null,true);
+  }else{
+    const tr=item.tr;cov.innerHTML=tr.big||tr.img?`<img alt="" src="${esc((tr.big||tr.img).url)}" style="width:100%;height:100%;border-radius:18px;object-fit:cover">`:NOTE_SVG;
+    $('#preName').textContent=tr.name;$('#preSub').textContent=tr.artist;
+    if(tr.dur)chips.push(fmtTime(tr.dur));
+    renderLevels('sp:'+tr.id,false);preStatus('Finding the tempo…');
+    getTempo(tr).then(s=>{if(PRE!==item)return;
+      if(s){$('#preChips').insertAdjacentHTML('afterbegin',`<span>${Math.round(s.bpm)} BPM</span>`);preStatus('Pick a level to start');}
+      else preStatus('Couldn\'t find this song\'s tempo. Pick a level, then tap along to the beat to set it. Keyfall remembers it after that.');
+      renderLevels('sp:'+tr.id,true);
+    });
+    spPlay(tr,(tr.dur||0)*.35).then(()=>{if(PRE===item)$('#preChips').insertAdjacentHTML('beforeend','<span>Preview playing</span>')}).catch(err=>{if(PRE===item)preStatus(spErrText(err))});
+  }
+  $('#preChips').innerHTML=chips.map(c=>`<span>${esc(c)}</span>`).join('');
+  $('#pre').hidden=false;$('#pre').scrollTop=0;
+}
+$('#preBack').addEventListener('click',()=>{const it=PRE;closeSheets();PRE=null;if(it&&it.k==='sp')api('/me/player/pause',{method:'PUT'}).catch(()=>{})});
+$('#preLv').addEventListener('click',e=>{
+  const b=e.target.closest('[data-t]');if(!b||!PRE)return;const tier=b.dataset.t;store.tier=tier;save();
+  if(PRE.k==='song')startSong(PRE.i,tier);
+  else if(PRE.k==='file')startFile(PRE.R,PRE.name,tier);
+  else{const s=store.sbpm[PRE.tr.id];if(s&&s.bpm)spStart(PRE.tr,tier);else openAlong(PRE.tr,tier)}
+});
+async function spStart(tr,tier){
+  stopPoll();preStatus('Starting the song…');
+  try{
+    await spPlay(tr,0);await sleep(900);
+    const st=await spNow();if(!st||st.id!==tr.id)throw new SpErr(0,'Spotify didn\'t start the song. Try again.');
+    spSt=st;const s=store.sbpm[tr.id],beat=60000/s.bpm;
+    startAlong(s.bpm,now()/1000-mod(spPos(now())-(s.phase||0),beat)/1000,Object.assign({},tr,{dur:st.dur||tr.dur}),tier);
+  }catch(err){
+    if(S&&!$('#game').hidden)quit();
+    if(!$('#pre').hidden)preStatus(spErrText(err));else showMsg(spErrText(err));
+  }
+}
+
+/* ---------- tap-tempo sheet (fallback and no-login play-along) ---------- */
+let taps=[],ALT=null,ALTIER='medium',alongPollT=0;
+function bpmFromTaps(){if(taps.length<2)return 0;const iv=[];for(let i=Math.max(1,taps.length-8);i<taps.length;i++)iv.push(taps[i]-taps[i-1]);iv.sort((a,b)=>a-b);return 60/iv[iv.length>>1]}
+function padUI(){const b=bpmFromTaps();$('#bpm').textContent=taps.length>=2?Math.round(b):'--';$('#padHint').textContent=taps.length<4?`Tap on the beat (${taps.length}/4)`:'BPM · keep tapping to refine';$('#alongGo').disabled=taps.length<4}
+function tierSeg(){$('#tapTier').innerHTML=TK.map(t=>`<button data-t="${t}" aria-pressed="${t===ALTIER}">${TIERS[t].label}</button>`).join('')}
+$('#tapTier').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){ALTIER=b.dataset.t;tierSeg()}});
+function openAlong(tr,tier){
+  closeSheets();ALT=tr||null;ALTIER=tier||store.tier;taps=[];padUI();tierSeg();spMsg('','#alongErr');
+  $('#alongSteps').hidden=!!tr;$('#alongTitle').textContent=tr?tr.name:'Play along';
+  if(tr){$('#padHint').textContent='Tap on the beat (0/4)';
+    if(!spSt||spSt.id!==tr.id)spPlay(tr,0).catch(err=>spMsg(spErrText(err),'#alongErr'));
+    clearInterval(alongPollT);const poll=()=>spNow().then(st=>{if(st)spSt=st}).catch(()=>{});setTimeout(poll,800);alongPollT=setInterval(poll,2500)}
   $('#along').hidden=false;
 }
 function closeAlong(){clearInterval(alongPollT);$('#along').hidden=true}
-async function spGo(tr){
-  const s=store.sbpm[tr.id];if(!s)return;
-  try{
-    const st=await spNow();
-    if(!st||st.id!==tr.id){spMsg('Spotify isn\'t playing this song right now. Go back and pick it again.','#alongErr');return}
-    spSt=st;const beat=60000/s.bpm,t0=now()/1000-mod(spPos(now())-s.phase,beat)/1000;
-    closeAlong();startAlong(s.bpm,t0,Object.assign({},tr,{dur:st.dur||tr.dur}));
-  }catch(err){spMsg(spErrText(err),'#alongErr')}
-}
-async function spReplay(tr){
-  stopPoll();$('#result').hidden=true;$('#pause').hidden=true;
-  try{await spPlay(tr);await sleep(900);const st=await spNow();if(!st||st.id!==tr.id)throw new SpErr(0,'Spotify didn\'t start the song. Try again.');
-    spSt=st;const s=store.sbpm[tr.id],beat=60000/s.bpm;startAlong(s.bpm,now()/1000-mod(spPos(now())-s.phase,beat)/1000,tr);
-  }catch(err){quit();showMsg(spErrText(err))}
-}
-async function spSync(){
-  if(!S||!S.sp||S.over)return;let st;try{st=await spNow()}catch(e){return}
-  if(!S||!S.sp||S.over)return;
-  if(!st||st.id!==S.sp.id){finish();return}
-  spSt=st;
-  if(!st.playing){if(!S.paused&&S.started){S.spStopped=true;pause()}return}
-  const s=store.sbpm[S.sp.id];if(!s)return;
-  const beat=60/s.bpm,cand=now()/1000-mod(spPos(now())-s.phase,beat*1000)/1000,d=mod(cand-S.t0+beat/2,beat)-beat/2;
-  if(Math.abs(d)<.3){S.t0+=d;S.cfg.t0=S.t0}
-}
+$('#pad').addEventListener('pointerdown',e=>{e.preventDefault();const t=now()/1000;if(taps.length&&t-taps[taps.length-1]>2)taps=[];taps.push(t);const p=$('#pad');p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),80);padUI()});
+$('#padReset').addEventListener('click',()=>{taps=[];padUI()});
 $('#alongBtn').addEventListener('click',()=>openAlong(null));
-$('#alongBack').addEventListener('click',closeAlong);
-$('#alongSaved').addEventListener('click',()=>{if(ALT)spGo(ALT)});
+$('#alongBack').addEventListener('click',()=>{closeAlong();if(ALT)api('/me/player/pause',{method:'PUT'}).catch(()=>{})});
 $('#alongGo').addEventListener('click',()=>{
-  const b=bpmFromTaps();if(!b)return;const last=taps[taps.length-1];
+  const b=bpmFromTaps();if(!b)return;const lastTap=taps[taps.length-1];store.tier=ALTIER;save();
   if(ALT){
-    if(!spSt){spMsg('Still checking where Spotify is in the song. Tap Start again in a second.','#alongErr');return}
-    store.sbpm[ALT.id]={bpm:b,phase:mod(spPos(last*1000),60000/b)};save();spGo(ALT);
-  }else{closeAlong();startAlong(b,last)}
+    if(!spSt||spSt.id!==ALT.id){spMsg('Still checking where Spotify is in the song. Tap Start again in a second.','#alongErr');return}
+    store.sbpm[ALT.id]={bpm:b,phase:mod(spPos(lastTap*1000),60000/b),src:'tapped'};save();closeAlong();
+    const s=store.sbpm[ALT.id];startAlong(b,now()/1000-mod(spPos(now())-s.phase,60000/b)/1000,Object.assign({},ALT,{dur:spSt.dur||ALT.dur}),ALTIER);
+  }else{closeAlong();startAlong(b,lastTap,null,ALTIER)}
 });
-function startAlong(bpm,t0,sp){
-  stopPoll();S=fresh('along');S.cfg={bpm,t0};S.sp=sp||null;S.bps=bpm/60/(bpm>150?2:1);S.t0=t0;
-  const sc=(now()/1000-t0)*S.bps-.75;S.scroll=sc;S.genRow=Math.ceil(sc)+5;S.started=true;showGame();toast(Math.round(bpm)+' BPM');
-  if(S.sp)pollT=setInterval(spSync,8000);
-}
-spCallback().finally(spUI);
-$('#nudge').addEventListener('click',e=>{const n=e.target.dataset&&e.target.dataset.n;if(!n||!S)return;S.t0+=(+n)*.03;S.cfg.t0=S.t0;if(S.sp&&store.sbpm[S.sp.id]){store.sbpm[S.sp.id].phase+=(+n)*30;save()}toast(+n>0?'Later':'Earlier')});
+$('#nudge').addEventListener('click',e=>{const n=e.target.dataset&&e.target.dataset.n;if(!n||!S)return;S.t0+=(+n)*.03;S.cfg.t0=S.t0;if(S.sp&&store.sbpm[S.sp.id]){store.sbpm[S.sp.id].phase=(store.sbpm[S.sp.id].phase||0)+(+n)*30;save()}toast(+n>0?'Later':'Earlier')});
 
 /* ---------- buttons ---------- */
-$('#list').addEventListener('click',e=>{const b=e.target.closest('.song');if(b)startSong(+b.dataset.i)});
-$('#speed').addEventListener('click',e=>{const s=e.target.dataset&&e.target.dataset.s;if(!s)return;store.speed=s;save();renderCtl()});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)openPre({k:'song',i:+b.dataset.i})});
+$('#hist').addEventListener('click',e=>{
+  const b=e.target.closest('[data-h]');if(!b)return;const x=store.hist[+b.dataset.h];if(!x)return;
+  if(x.k==='song'){const i=SONGS.findIndex(s=>s.id===x.id);if(i>=0)openPre({k:'song',i})}
+  else if(x.k==='sp'){if(!tok){spMsg('Connect Spotify to replay this song.');$('#spSec').scrollIntoView({behavior:'smooth'});return}openPre({k:'sp',tr:{id:x.id,uri:'spotify:track:'+x.id,name:x.name,artist:x.sub,img:x.img?{url:x.img}:null,dur:x.dur}})}
+  else if(x.k==='tap')openAlong(null);
+});
+$('#histClear').addEventListener('click',()=>{store.hist=[];save();renderHist()});
 $('#sound').addEventListener('click',()=>{store.muted=!store.muted;save();renderCtl()});
-$('#pauseBtn').addEventListener('click',pause);
+$('#pauseBtn').addEventListener('click',()=>pause());
 $('#resumeBtn').addEventListener('click',resume);
 $('#restartBtn').addEventListener('click',restart);
 $('#quitBtn').addEventListener('click',quit);
 $('#reviveBtn').addEventListener('click',revive);
 $('#againBtn').addEventListener('click',restart);
 $('#homeBtn').addEventListener('click',quit);
+spCallback().finally(spUI);
 }
 </script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
