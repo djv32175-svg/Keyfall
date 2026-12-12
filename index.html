@@ -794,14 +794,26 @@ async function api(path,opt={}){
   throw new SpErr(0,'Spotify isn\'t responding. Try again in a moment.');
 }
 async function spNow(){
-  const a=now(),d=await api('/me/player/currently-playing'),b=now();
+  const a=now();let d=await api('/me/player/currently-playing');
+  if(!d||!d.item)d=await api('/me/player');
+  const b=now();
   if(!d||!d.item)return null;
   return{id:d.item.id,lid:d.item.linked_from&&d.item.linked_from.id,uri:d.item.uri,name:d.item.name,dur:d.item.duration_ms,pos:d.progress_ms||0,at:(a+b)/2,playing:!!d.is_playing};
 }
-const sameTrack=(st,tr)=>!!st&&!!tr&&(st.id===tr.id||st.lid===tr.id||st.uri===tr.uri||(!!st.name&&st.name===tr.name));
+/* the same song can play under another ID (single vs album, regional copy) and Spotify doesn't say so, so match on title and length too */
+const normName=s=>String(s||'').toLowerCase().replace(/\(.*?\)|\[.*?\]/g,' ').replace(/\s[-–]\s.*$/,' ').replace(/\b(feat|ft|featuring|with)\b.*$/,' ').replace(/[^a-z0-9]+/g,' ').trim();
+const sameTrack=(st,tr)=>{
+  if(!st||!tr)return false;
+  if(st.id===tr.id||st.lid===tr.id||st.uri===tr.uri||(tr.alt&&st.id===tr.alt))return true;
+  const a=normName(st.name),b=normName(tr.name);
+  if(a&&a===b)return true;
+  return !!(a&&b&&tr.dur&&st.dur&&Math.abs(st.dur-tr.dur)<3000&&(a.startsWith(b)||b.startsWith(a)));
+};
 async function waitPlaying(tr,ms,aborted,expect){
   const end=now()+(ms||7000);let st=null;
-  while(now()<end){if(aborted&&aborted())throw new SpErr(0,'cancelled');try{st=await spNow()}catch(e){if(e.code===403||e.code===429||e.message==='login')throw e}if(sameTrack(st,tr)&&st.playing&&(expect==null||Math.abs(st.pos-expect)<4500))return st;await sleep(450)}
+  while(now()<end){if(aborted&&aborted())throw new SpErr(0,'cancelled');try{st=await spNow()}catch(e){if(e.code===403||e.code===429||e.message==='login')throw e}if(sameTrack(st,tr)&&st.playing&&(expect==null||Math.abs(st.pos-expect)<4500)){if(st.id!==tr.id)tr.alt=st.id;return st}await sleep(450)}
+  if(st&&st.name&&!sameTrack(st,tr))throw new SpErr(0,`Spotify is playing "${st.name}" instead of "${tr.name}". Try again, or pick another version of the song.`);
+  if(st&&sameTrack(st,tr)&&!st.playing)throw new SpErr(0,'Spotify has the song loaded but paused. Tap play in Spotify once, then try again.');
   throw new SpErr(0,'Spotify didn\'t start the song. Make sure the Spotify app is open on your phone, then try again.');
 }
 const spPos=p=>!spSt?0:spSt.playing?spSt.pos+(p-spSt.at):spSt.pos;
