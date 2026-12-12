@@ -218,7 +218,7 @@ button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{out
 <style>
 #game{position:fixed;inset:0;background:#0d0d0f;z-index:30;display:flex;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage{position:relative;width:100%;max-width:480px;height:100vh;height:100dvh}
-#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #hud{position:absolute;inset:0 0 auto 0;pointer-events:none;display:grid;justify-items:center;padding-top:8px}
 #bar{width:62%;height:6px;border-radius:9px;background:rgba(13,13,15,.12);overflow:hidden}
 #barfill{display:block;height:100%;width:0;background:var(--red);transition:width .2s}
@@ -251,7 +251,7 @@ button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{out
       <div id="hstars" class="icons"></div>
       <div id="score">0</div>
       <div id="toast"></div>
-      <div id="nudge" hidden><button data-n="-1">Earlier</button><button data-n="1">Later</button></div>
+      <div id="nudge" hidden><button data-n="-1">Earlier</button><button data-n="1">Later</button><button data-b="-1" class="tb">Slower</button><button data-b="1" class="tb">Faster</button></div>
       <button id="pauseBtn" aria-label="Pause"><i></i></button>
     </div>
     <div id="ready" class="veil" hidden>
@@ -405,7 +405,7 @@ function appendLoop(){let r=S.genEnd;for(const n of S.song.seq){add(r,n.d,n.m);r
 function showGame(){
   closeSheets();showView('game');
   ['#ready','#pause','#result'].forEach(s=>$(s).hidden=true);
-  $('#nudge').hidden=S.mode!=='along';
+  $('#nudge').hidden=S.mode!=='along';document.querySelectorAll('#nudge .tb').forEach(b=>b.hidden=!(S.sp&&store.sbpm[S.sp.id]&&store.sbpm[S.sp.id].est));
   requestAnimationFrame(resize);hud();
 }
 function startSong(i,tier){
@@ -496,21 +496,26 @@ async function continueRun(){
     const rf=nx?Math.floor(nx.r):Math.ceil(S.scroll);
     S.tiles=S.tiles.filter(t=>t.r<rf);S.planPh=null;S.genRow=rf;
     if(S.sp){
-      const seek=Math.max(0,S.phase+rf*S.rowMs-3000);S.scroll=(seek-S.phase)/S.rowMs-.75;
-      pre=sleep(2000).then(async()=>{if(S!==run||cdRun!==run.cd)return false;
-        try{const st=await spPlayAt(run.sp,Math.max(0,seek-1000),()=>S!==run);spSt=st;return true}
-        catch(e){try{await api('/me/player/play',{method:'PUT'});const st=await waitPlaying(run.sp,4000,()=>S!==run);spSt=st}catch(e2){toast('Spotify is slow')}return false}});
+      const target=Math.max(0,Math.round(S.phase+rf*S.rowMs-Math.max(3000,4*S.rowMs)));S.scroll=(target-S.phase)/S.rowMs-.75;
+      pre=(async()=>{const gone=()=>S!==run;
+        try{await spPlayAt(run.sp,target,gone)}catch(e){if(e.message==='cancelled')return false}
+        try{await api('/me/player/pause',{method:'PUT'});await api('/me/player/seek?position_ms='+target,{method:'PUT'})}catch(e){}
+        return true})();
     }
   }
   const cdp=countdown(3);run.cd=cdRun;const ok=await cdp;
   if(!ok||S!==run){if(S===run)S.cont=false;if(run.sp)spRelease();return}
   if(S.mode==='file'){filePlay(S.offset);S.started=true}
   else if(S.mode==='along'){
-    if(pre){toast('Syncing with Spotify');await pre}
+    if(pre){const slow=setTimeout(()=>toast('Syncing with Spotify'),300);await pre;clearTimeout(slow)}
     if(S!==run)return;
-    if(S.sp)spAlign(true);
+    if(S.sp){
+      try{await api('/me/player/play',{method:'PUT'})}catch(e){}
+      try{spSt=await waitPlaying(run.sp,3500,()=>S!==run)}catch(e){toast('Spotify is slow')}
+      if(S!==run)return;spOwn=true;spAlign(true);
+    }
     const sc=(now()/1000-S.t0)*S.bps-.75;S.scroll=sc;
-    if(S.sp){const near=Math.ceil(sc+2),far=sc+Math.max(8,S.bps*6);
+    if(S.sp){const lead=Math.max(2,S.bps*1.6),near=Math.ceil(sc+lead),far=sc+Math.max(10,S.bps*7);
       if(S.genRow<near||S.genRow>far){S.tiles=S.tiles.filter(t=>t.r<sc);S.genRow=near}}
     else S.genRow=Math.max(S.genRow,Math.ceil(sc+Math.max(5,S.bps*3)));
     S.planPh=null;S.started=true;
@@ -549,6 +554,7 @@ cv.addEventListener('pointerdown',e=>{e.preventDefault();const r=cv.getBoundingC
 const rel=e=>{if(S&&S.holds.has(e.pointerId))endHold(e.pointerId)};
 addEventListener('pointerup',rel);addEventListener('pointercancel',rel);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;if(S&&!$('#game').hidden&&S.started&&!S.over)pause();else if(!S||$('#game').hidden)spRelease()});
 addEventListener('pagehide',()=>spRelease());
 
@@ -565,12 +571,13 @@ function update(dt){
   }else if(S.mode==='file'){
     const pos=ac.currentTime-S.t0;S.scroll=pos*S.bps-.75;if(pos>S.dur+.3){finish();return}
   }else{
+    if(S.t0goal!=null){const d=S.t0goal-S.t0,st=dt*.2;if(Math.abs(d)<=st){S.t0=S.t0goal;S.t0goal=null}else S.t0+=Math.sign(d)*st;S.cfg.t0=S.t0}
     S.scroll=(now()/1000-S.t0)*S.bps-.75;
     if(S.sp&&spSt){const pos=spPos(now());S.spProg=Math.min(1,pos/S.sp.dur);if(pos>=S.sp.dur-400){finish();return}}
     if(S.genRow>S.scroll+12){const ng=Math.ceil(S.scroll+4);S.tiles=S.tiles.filter(t=>t.hit||t.r<ng);S.genRow=ng;S.planPh=null}
     genAlong();
   }
-  for(const [id,t] of S.holds){t.fill=Math.max(t.fill,Math.min(1,(S.scroll-t.r+.9)/t.len));if(t.fill>=1)endHold(id)}
+  for(const [id,t] of S.holds){t.fill=Math.max(t.fill,Math.min(1,(S.scroll-t.r+.75)/t.len));if(t.fill>=1)endHold(id)}
   for(const t of S.tiles){if(t.r>S.scroll)break;if(!t.hit&&S.scroll>t.r+.5){fail(t);return}}
   if(S.tiles.length>240)S.tiles=S.tiles.filter(t=>!(t.hit&&!t.holding&&t.r+t.len<S.scroll-2));
 }
@@ -585,7 +592,7 @@ function draw(){
     const failed=S.fail&&S.fail.t===t;
     if(failed){ctx.fillStyle=(Math.floor((tn-S.fail.at)/140)%2)?'#ff4436':'#a8160f';rr(x,y,w,h,8);ctx.fill();continue}
     if(!t.hit){
-      ctx.fillStyle='#141417';rr(x,y,w,h,8);ctx.fill();ctx.fillStyle='rgba(255,255,255,.07)';ctx.fillRect(x+4,y+4,w-8,Math.min(h*.4,60));
+      ctx.fillStyle='#111114';rr(x,y,w,h,8);ctx.fill();
       if(t.hold){ctx.fillStyle='rgba(244,241,232,.25)';ctx.fillRect(x+w/2-1,y+14,2,h-46);ctx.beginPath();ctx.arc(x+w/2,y+h-22,9,0,7);ctx.fill()}
       if(!S.started&&t===S.startTile){ctx.fillStyle='#f4f1e8';ctx.font='800 '+Math.round(lw/5.2)+'px Unbounded,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('START',x+w/2,y+h/2)}
     }else if(t.hold){
@@ -689,7 +696,7 @@ function analyzeRaw(buf){
   const sorted=Array.from(env).filter((v,i)=>i%8===0).sort((x,y)=>x-y),sil=(sorted[sorted.length>>1]||0)*.25;
   const pts=[];for(let k=bp;k<n;k+=gP)pts.push(k);
   const ss=pts.map(str),q=[...ss].sort((x,y)=>x-y),qa=f=>q[Math.floor(q.length*f)]||0;
-  return{bpm:Math.round(bpm),rps:fps/gP,dur:buf.duration,buf,pts,ss,q25:qa(.25),q40:qa(.4),q75:qa(.75),base:bp/gP,gP,str,lvl,sil};
+  return{bpm:Math.round(bpm),bpmF:bpm,bp,fps,rps:fps/gP,dur:buf.duration,buf,pts,ss,q25:qa(.25),q40:qa(.4),q75:qa(.75),base:bp/gP,gP,str,lvl,sil};
 }
 function tilesFor(R,tier){
   const out=[];
@@ -847,7 +854,9 @@ async function spPlayAt(tr,pos,aborted){
 function spAlign(force){
   if(!S||!S.sp||!spSt)return;
   const cand=now()/1000-(spPos(now())-S.phase)/1000,d=cand-S.t0;
-  S.t0=cand;S.cfg.t0=cand;if(force||Math.abs(d)<.35)return;
+  if(force){S.t0=cand;S.cfg.t0=cand;S.t0goal=null;return}
+  if(Math.abs(d)<.35){if(Math.abs(d)>.025)S.t0goal=cand;return}
+  S.t0=cand;S.cfg.t0=cand;S.t0goal=null;
   const sc=(now()/1000-S.t0)*S.bps-.75;S.tiles=S.tiles.filter(t=>t.hit&&t.r<sc);S.planPh=null;S.genRow=Math.ceil(sc+Math.max(4,S.bps*2));S.scroll=sc;
 }
 async function spSync(){
@@ -878,6 +887,47 @@ async function tempoDeezer(tr){
   const hit=s&&s.data&&s.data[0];if(!hit)return null;
   const t=await jsonp('https://api.deezer.com/track/'+hit.id);const bpm=normBpm(t&&t.bpm);return bpm?{bpm,f:null}:null;
 }
+/* Apple's 30-second previews: analyse the beat in the browser (only works if Apple lets the page read the audio) */
+async function tempoItunes(tr){
+  const artist=(tr.artist||'').split(',')[0].trim(),name=cleanName(tr.name);
+  const s=await jsonp('https://itunes.apple.com/search?entity=song&limit=6&term='+encodeURIComponent(artist+' '+name));
+  const list=(s&&s.results)||[],want=normName(name);
+  const hit=list.find(x=>x.previewUrl&&normName(x.trackName)===want)||list.find(x=>x.previewUrl&&normName(x.trackName).startsWith(want));
+  if(!hit)return null;
+  const buf=await withTimeout(fetch(hit.previewUrl,{mode:'cors'}).then(r=>{if(!r.ok)throw new Error('http');return r.arrayBuffer()}),9000);
+  ensureAudio();const ab=await new Promise((res,rej)=>{const p=ac.decodeAudioData(buf,res,rej);if(p&&p.catch)p.catch(rej)});
+  const R=analyzeRaw(ab);const bpm=normBpm(R.bpmF||R.bpm);if(!bpm)return null;
+  return{bpm,f:null,genre:hit.primaryGenreName||''};
+}
+/* last resort that needs nobody's database: listen to Spotify through the phone's mic for ~10 s and find the beat */
+async function listenBeat(tr,say,aborted){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nomic');
+  ensureAudio();
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  let src,proc;
+  try{
+    await spPlayAt(tr,(tr.dur||180000)*.3,aborted);spOwn=true;
+    const sr=ac.sampleRate,chunks=[];let first=0,total=0;
+    src=ac.createMediaStreamSource(stream);proc=ac.createScriptProcessor(2048,1,1);const sink=ac.createGain();sink.gain.value=0;
+    proc.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);if(!first)first=now()-d.length/sr*1000;chunks.push(new Float32Array(d));total+=d.length};
+    src.connect(proc);proc.connect(sink);sink.connect(ac.destination);
+    for(let k=10;k>0;k--){if(aborted&&aborted())throw new SpErr(0,'cancelled');say('Listening for the beat… '+k);await sleep(1000);if(k%4===0){try{const st=await spNow();if(st)spSt=st}catch(e){}}}
+    try{const st=await spNow();if(st)spSt=st}catch(e){}
+    proc.disconnect();src.disconnect();
+    if(total<sr*5)throw new Error('short');
+    const buf=ac.createBuffer(1,total,sr),ch=buf.getChannelData(0);let o=0;for(const c of chunks){ch.set(c,o);o+=c.length}
+    let e2=0;for(let i=0;i<total;i+=64)e2+=ch[i]*ch[i];if(Math.sqrt(e2/(total/64))<.004)throw new Error('quiet');
+    const R=analyzeRaw(buf),bpm=normBpm(R.bpmF||R.bpm);if(!bpm)throw new Error('nobeat');
+    const beatMs=60000/bpm,beatPerf=first+R.bp*512/sr*1000-120;
+    return{bpm,phase:mod(spPos(beatPerf),beatMs)};
+  }finally{try{proc&&proc.disconnect();src&&src.disconnect()}catch(e){}stream.getTracks().forEach(t=>t.stop())}
+}
+const EST_BPM={hiphop:90,rnb:92,pop:116,edm:124,rock:122,metal:140,jazz:120,latin:100,country:112,classical:100,lofi:80};
+async function styleOf(tr,f,genre){
+  let style=tr.gstyle||(genre?styleFromGenres([genre]):null);
+  if(!style&&tr.aid&&tok){try{const a=await withTimeout(api('/artists/'+encodeURIComponent(tr.aid)),5000);style=styleFromGenres(a&&a.genres)}catch(e){}}
+  return style||styleFromFeats(f)||'pop';
+}
 function styleFromGenres(gs){
   const s=(gs||[]).join(' | ').toLowerCase();if(!s)return null;
   const R=[[/metal|hardcore|djent/,'metal'],[/hip hop|rap|trap|drill|grime/,'hiphop'],[/r&b|rnb|soul|neo soul/,'rnb'],[/jazz|swing|bebop|bossa/,'jazz'],[/edm|house|techno|trance|dubstep|electro|dance|drum and bass|dnb/,'edm'],[/latin|reggaeton|salsa|bachata|cumbia|samba|afrobeat/,'latin'],[/country|bluegrass|americana/,'country'],[/classical|orchestra|baroque|opera|soundtrack|score/,'classical'],[/lo-fi|lofi|chill|ambient/,'lofi'],[/rock|punk|grunge|alternative|indie|emo/,'rock']];
@@ -889,11 +939,10 @@ async function getTempo(tr){
   let r=c&&c.bpm?{bpm:c.bpm,f:c.f||null}:null,src=c&&c.src||'';
   if(!r){try{r=await tempoRecco(tr.id);src='ReccoBeats'}catch(e){}}
   if(!r){try{r=await tempoDeezer(tr);src='Deezer'}catch(e){}}
+  if(!r){try{r=await tempoItunes(tr);src='Apple preview'}catch(e){}}
   if(!r)return null;
-  let style=tr.gstyle||null;
-  if(!style&&tr.aid&&tok){try{const a=await withTimeout(api('/artists/'+encodeURIComponent(tr.aid)),5000);style=styleFromGenres(a&&a.genres)}catch(e){}}
-  style=style||styleFromFeats(r.f)||'pop';
-  store.sbpm[tr.id]=Object.assign({phase:0},c||{},{bpm:r.bpm,f:r.f,src,style});save();return store.sbpm[tr.id];
+  const style=await styleOf(tr,r.f,r.genre);
+  store.sbpm[tr.id]=Object.assign({phase:0},c||{},{bpm:r.bpm,f:r.f,src,style,est:false});save();return store.sbpm[tr.id];
 }
 
 /* Spotify browse UI */
@@ -1016,7 +1065,7 @@ function openPre(item){
     renderLevels('sp:'+tr.id,false);preStatus('Finding the tempo…');
     getTempo(tr).then(s=>{if(PRE!==item)return;
       if(s){$('#preChips').insertAdjacentHTML('afterbegin',`<span>${Math.round(s.bpm)} BPM</span><span>${STYLE_NAME[s.style]||'Pop'} style</span>`);preStatus('Pick a level to start');}
-      else preStatus('Couldn\'t find this song\'s tempo. Pick a level, then tap along to the beat to set it. Keyfall remembers it after that.');
+      else preStatus('No tempo online for this song. Pick a level and Keyfall will listen to it for 10 seconds to find the beat. Keep the sound on your phone speaker, not headphones.');
       renderLevels('sp:'+tr.id,true);
     });
   }
@@ -1028,8 +1077,22 @@ $('#preLv').addEventListener('click',e=>{
   const b=e.target.closest('[data-t]');if(!b||!PRE||busyOn)return;const tier=b.dataset.t;store.tier=tier;save();stopPreview(true);
   if(PRE.k==='song')startSong(PRE.i,tier);
   else if(PRE.k==='file')startFile(PRE.R,PRE.name,tier);
-  else{const s=store.sbpm[PRE.tr.id];if(s&&s.bpm)spStart(PRE.tr,tier);else openAlong(PRE.tr,tier)}
+  else{const s=store.sbpm[PRE.tr.id];if(s&&s.bpm)spStart(PRE.tr,tier);else autoBeat(PRE.tr,tier)}
 });
+/* no tempo anywhere: listen through the mic; if that can't work, use a typical tempo for the genre */
+async function autoBeat(tr,tier){
+  if(busyOn)return;const g=++navGen,gone=()=>g!==navGen;stopPreview(true);busy('Finding the beat');
+  let res=null,why='';
+  try{res=await listenBeat(tr,m=>{if(!gone())$('#loadMsg').textContent=m},gone)}
+  catch(e){if(gone()||e.message==='cancelled'){unbusy();return}why=e.name==='NotAllowedError'?'mic':e.message;if(e.code===403||e.code===429||e.message==='login'||e.message==='NODEV'){unbusy();preStatus(spErrText(e));return}}
+  if(gone()){unbusy();return}
+  const style=await styleOf(tr,null,null);
+  if(res)store.sbpm[tr.id]={bpm:res.bpm,phase:res.phase,src:'listened',style,est:false};
+  else store.sbpm[tr.id]={bpm:EST_BPM[style]||110,phase:0,src:'estimate',style,est:true};
+  save();unbusy();
+  if(!res)toast(why==='mic'?'No mic access, so the tempo is a guess. Use Faster/Slower.':'Couldn\'t hear the beat, so the tempo is a guess. Use Faster/Slower.');
+  spStart(tr,tier);
+}
 async function spStart(tr,tier){
   if(busyOn)return;const g=++navGen;stopPoll();stopPreview(true);busy('Starting '+tr.name);
   try{
@@ -1073,8 +1136,16 @@ $('#alongGo').addEventListener('click',()=>{
     startAlong({bpm:b,t0:now()/1000-(spPos(now())-ph)/1000,sp:Object.assign({},ALT,{dur:spSt.dur||ALT.dur}),tier:ALTIER,phase:ph,style:s.style,energy:s.f?s.f.e:null,dur:spSt.dur||ALT.dur});
   }else{closeAlong();startAlong({bpm:b,t0:lastTap,tier:ALTIER,phase:0,style:'pop',dur:0})}
 });
-$('#nudge').addEventListener('click',e=>{const n=e.target.dataset&&e.target.dataset.n;if(!n||!S||S.mode!=='along')return;S.t0+=(+n)*.03;S.cfg.t0=S.t0;S.phase+=(+n)*30;S.cfg.phase=S.phase;if(S.sp&&store.sbpm[S.sp.id]){store.sbpm[S.sp.id].phase=S.phase;save()}toast(+n>0?'Later':'Earlier')});
+$('#nudge').addEventListener('click',e=>{const bb=e.target.dataset&&e.target.dataset.b;if(bb&&S&&S.mode==='along'&&!S.over){setBpm(S.cfg.bpm*(+bb>0?1.03:1/1.03));return}
+  const n=e.target.dataset&&e.target.dataset.n;if(!n||!S||S.mode!=='along')return;S.t0goal=null;S.t0+=(+n)*.03;S.cfg.t0=S.t0;S.phase+=(+n)*30;S.cfg.phase=S.phase;if(S.sp&&store.sbpm[S.sp.id]){store.sbpm[S.sp.id].phase=S.phase;save()}toast(+n>0?'Later':'Earlier')});
 
+function setBpm(b){
+  b=Math.round(b*10)/10;S.cfg.bpm=b;if(S.sp&&store.sbpm[S.sp.id]){store.sbpm[S.sp.id].bpm=b;save()}
+  S.shape=chartShape(b,S.tier);S.rowMs=60000/b*S.shape.rb;S.bps=1000/S.rowMs;S.t0goal=null;
+  S.t0=S.sp&&spSt?now()/1000-(spPos(now())-S.phase)/1000:S.t0;S.cfg.t0=S.t0;
+  const sc=(now()/1000-S.t0)*S.bps-.75;S.scroll=sc;S.tiles=S.tiles.filter(t=>t.hit&&t.r<sc);S.planPh=null;S.genRow=Math.ceil(sc+Math.max(3,S.bps*2));
+  toast(Math.round(b)+' BPM');
+}
 /* ---------- buttons ---------- */
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)openPre({k:'song',i:+b.dataset.i})});
 $('#hist').addEventListener('click',e=>{
