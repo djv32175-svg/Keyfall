@@ -112,14 +112,13 @@ button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{out
       <button class="ghost" id="alongBtn">Play along without connecting</button>
     </div>
     <div id="spIn" hidden>
+      <form id="spForm" class="sbox"><input id="spQ" type="search" placeholder="Search any song or artist" autocomplete="off" enterkeyhint="search" aria-label="Search Spotify"><button class="btn" type="submit">Search</button></form>
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="genres" aria-selected="true">Genres</button>
-        <button role="tab" data-tab="search" aria-selected="false">Search</button>
         <button role="tab" data-tab="playlists" aria-selected="false">My playlists</button>
       </div>
       <div data-panel="genres"><div class="chips" id="genres"></div></div>
-      <div data-panel="search" hidden><form id="spForm" class="sbox"><input id="spQ" type="search" placeholder="Search a song or artist" autocomplete="off" enterkeyhint="search" aria-label="Search Spotify"><button class="btn" type="submit">Search</button></form></div>
-      <div data-panel="playlists" hidden><div id="plHead" class="row" style="margin-bottom:10px"></div></div>
+      <div id="plHead" class="row" style="margin-bottom:10px"></div>
       <ul class="tl two" id="spList"></ul>
       <button class="ghost more" id="spMore" hidden>Load more</button>
       <p class="spfoot">Music from Spotify · <span id="spWho">Connected</span> · <button class="link" id="spLogout">Disconnect</button></p>
@@ -188,6 +187,7 @@ button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{out
     <div class="cover" id="preCover"></div>
     <div class="pt"><h2 id="preName"></h2><p id="preSub"></p></div>
     <div class="chipline" id="preChips"></div>
+    <button class="ghost" id="prevBtn" style="justify-self:center;min-width:200px">▶ Play preview</button>
     <p class="status" id="preStatus"></p>
     <div class="lv" id="preLv"></div>
   </div>
@@ -252,6 +252,7 @@ button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{out
       <button id="readyBtn">Tap to start</button>
       <p id="readyNote"></p>
     </div>
+    <div id="count" class="veil" hidden><p>Get ready</p><div class="big" id="countN" style="font-size:96px">3</div></div>
     <div id="pause" class="veil" hidden>
       <h2>Paused</h2>
       <div class="stack">
@@ -267,6 +268,7 @@ button:focus-visible,label:focus-visible,a:focus-visible,input:focus-visible{out
       <div class="big" id="rScore">0</div>
       <div class="icons" id="rIcons"></div>
       <p id="rBest"></p>
+      <p class="err" id="rErr" hidden></p>
       <div class="stack">
         <button class="btn" id="reviveBtn">Keep going</button>
         <button class="btn alt" id="againBtn">Play again</button>
@@ -417,8 +419,10 @@ function hud(){
 let toastT=0;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1100)}
 
+const JUDGE=[[.22,'PERFECT','255,68,54'],[.45,'GREAT','13,13,15'],[9,'OK','120,116,108']];
 function hit(t,id){
   t.hit=true;t.at=now();S.score++;S.cleared=Math.max(S.cleared,t.r+t.len);
+  if(S.started){const d=Math.abs(S.scroll-(t.r-.75)),j=JUDGE.find(x=>d<=x[0]);S.judge={txt:j[1],rgb:j[2],at:now()}}
   if(S.mode==='song'&&t.m)note(t.m,t.hold?2.8:1.4);
   if(t.hold){t.holding=true;S.holds.set(id,t)}
   hud();
@@ -433,7 +437,7 @@ function fail(t,wrong){
   if(S.over)return;S.over=true;S.fail={t,wrong,at:now()};S.rew=t?t.r-1.2:null;
   for(const id of [...S.holds.keys()])endHold(id);
   if(S.mode==='file')fileStop();
-  if(S.sp)api('/me/player/pause',{method:'PUT'}).catch(()=>{});
+  if(S.sp){stopPoll();api('/me/player/pause',{method:'PUT'}).catch(()=>{})}
   failSound();try{navigator.vibrate&&navigator.vibrate(160)}catch(e){}
   setTimeout(()=>results(false),1300);
 }
@@ -467,40 +471,50 @@ function results(done){
   $('#result').hidden=false;
 }
 
-function rearm(){
-  for(const id of [...S.holds.keys()])endHold(id);
-  const nx=S.tiles.find(t=>!t.hit);
-  if(S.mode==='song'){S.scroll=nx.r-.6;S.started=false;S.startTile=nx}
-  else if(S.mode==='file'){
-    if(!nx){finish();return}
-    S.offset=Math.max(0,Math.min(S.offset||1e9,nx.r/S.bps-2));S.started=false;S.scroll=(S.offset-1.2)*S.bps-.75;
-    $('#readyBtn').textContent='Tap to resume';$('#readyNote').textContent='';$('#ready').hidden=false;
-  }else{
-    const sc=(now()/1000-S.t0)*S.bps-.75;S.tiles=S.tiles.filter(t=>t.hit);S.genRow=Math.ceil(sc)+5;S.scroll=sc;S.started=true;
-  }
+let cdRun=0;
+function countdown(n){
+  const id=++cdRun;$('#count').hidden=false;
+  return new Promise(res=>{let k=n;const step=()=>{if(id!==cdRun){res(false);return}if(k<=0){$('#count').hidden=true;res(true);return}$('#countN').textContent=k;if(ac&&!store.muted)note([84],.15);k--;setTimeout(step,1000)};step()});
 }
 async function spResumeAlign(){
-  try{await api('/me/player/play',{method:'PUT'})}catch(e){}
-  await sleep(700);try{const st=await spNow();if(st&&S&&S.sp&&st.id===S.sp.id){spSt=st;spAlign(true)}}catch(e){}
+  const tr=S.sp,pos=spSt?spPos(now()):0;
+  try{await api('/me/player/play',{method:'PUT'})}catch(e){try{await spPlay(tr,pos)}catch(e2){}}
+  try{const st=await waitPlaying(tr,5000);if(S&&S.sp===tr){spSt=st;spAlign(true)}}catch(e){toast('Spotify is slow')}
 }
-async function revive(){
-  $('#result').hidden=true;S.revived=true;S.over=false;S.fail=null;S.rew=null;
-  if(S.mode==='file')S.offset=1e9;
-  if(S.sp){S.paused=true;await spResumeAlign();S.paused=false;stopPoll();pollT=setInterval(spSync,8000)}
-  rearm();
+/* continue the same run after a fail or a pause: 3-2-1, then carry on */
+async function continueRun(){
+  if(!S||S.cont)return;S.cont=true;
+  for(const id of [...S.holds.keys()])endHold(id);
+  const run=S,nx=S.tiles.find(t=>!t.hit);
+  S.over=false;S.paused=true;S.fail=null;S.rew=null;
+  if(S.mode==='song'){S.started=true;S.scroll=nx.r-3.3}
+  else if(S.mode==='file'){if(!nx){S.cont=false;finish();return}S.offset=Math.max(0,nx.r/S.bps-2.4);S.scroll=(S.offset-1.2)*S.bps-.75}
+  else{S.tiles=S.tiles.filter(t=>t.hit)}
+  const pre=S.sp?sleep(2000).then(()=>S===run&&cdRun?spResumeAlign():null):null;
+  const ok=await countdown(3);
+  if(!ok||S!==run){if(S===run)S.cont=false;if(run.sp)api('/me/player/pause',{method:'PUT'}).catch(()=>{});return}
+  if(S.mode==='file'){filePlay(S.offset);S.started=true}
+  else if(S.mode==='along'){
+    if(pre)await pre;
+    if(S!==run)return;
+    const sc=(now()/1000-S.t0)*S.bps-.75;S.scroll=sc;S.genRow=Math.ceil(sc+Math.max(5,S.bps*3));S.started=true;
+    if(S.sp){stopPoll();pollT=setInterval(spSync,8000)}
+  }
+  S.paused=false;S.cont=false;
 }
+function revive(){if(!S||!S.over||S.cont)return;$('#result').hidden=true;$('#rErr').hidden=true;S.revived=true;continueRun()}
 function restart(){
-  $('#result').hidden=true;$('#pause').hidden=true;
+  if(!S||busyOn)return;cdRun++;$('#count').hidden=true;$('#result').hidden=true;$('#pause').hidden=true;$('#rErr').hidden=true;
   if(S.mode==='song')startSong(S.cfg.song,S.tier);else if(S.mode==='file')startFile(S.raw,S.fileName,S.tier);else if(S.sp)spStart(S.sp,S.tier);else startAlong(S.cfg.bpm,S.cfg.t0,null,S.tier);
 }
-function quit(){stopPoll();if(S&&S.mode==='file')fileStop();if(S&&S.sp&&!S.over)api('/me/player/pause',{method:'PUT'}).catch(()=>{});S=null;$('#game').hidden=true;document.body.style.overflow=''}
+function quit(){cdRun++;$('#count').hidden=true;$('#rErr').hidden=true;stopPoll();if(S&&S.mode==='file')fileStop();if(S&&S.sp&&!S.over)api('/me/player/pause',{method:'PUT'}).catch(()=>{});S=null;$('#game').hidden=true;document.body.style.overflow=''}
 function pause(fromSpotify){
-  if(!S||S.over||!S.started||S.paused)return;S.paused=true;blip();
+  if(!S||S.over||!S.started||S.paused||S.cont)return;S.paused=true;blip();
   if(S.mode==='file'){S.offset=Math.max(0,ac.currentTime-S.t0-1.5);fileStop()}
   if(S.sp&&!fromSpotify)api('/me/player/pause',{method:'PUT'}).catch(()=>{});
   $('#pause').hidden=false;
 }
-async function resume(){$('#pause').hidden=true;if(S.sp)await spResumeAlign();S.paused=false;rearm()}
+function resume(){if(!S)return;$('#pause').hidden=true;continueRun()}
 
 /* ---------- input ---------- */
 function tap(x,y,id){
@@ -545,7 +559,8 @@ function update(dt){
 function draw(){
   const lw=W/4;ctx.fillStyle='#f4f1e8';ctx.fillRect(0,0,W,H);
   ctx.fillStyle='rgba(13,13,15,.07)';for(let i=1;i<4;i++)ctx.fillRect(i*lw-.5,0,1,H);
-  if(!S)return;const tn=now();
+  if(!S)return;const tn=now(),lineY=H-.75*rowH;
+  ctx.fillStyle='rgba(255,68,54,.35)';ctx.fillRect(0,lineY-1,W,2);
   for(const t of S.tiles){
     const b=by(t),top=b-t.len*rowH;if(b<0)break;if(top>H)continue;
     const x=t.lane*lw+1.5,w=lw-3,y=top+1.5,h=t.len*rowH-3;
@@ -567,6 +582,7 @@ function draw(){
   if(S.fail&&S.fail.wrong){const wr=S.fail.wrong;ctx.fillStyle=(Math.floor((tn-S.fail.at)/140)%2)?'rgba(255,68,54,.9)':'rgba(168,22,15,.9)';rr(wr.lane*lw+1.5,wr.y-rowH/2,lw-3,rowH,8);ctx.fill()}
   S.fx=S.fx.filter(f=>tn-f.at<350);
   for(const f of S.fx){const k=(tn-f.at)/350;ctx.strokeStyle=`rgba(255,68,54,${(1-k).toFixed(3)})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(f.x,f.y,16+k*34,0,7);ctx.stroke()}
+  if(S.judge&&tn-S.judge.at<650){const k=(tn-S.judge.at)/650;ctx.fillStyle=`rgba(${S.judge.rgb},${(.6*(1-k)).toFixed(3)})`;ctx.font='800 '+Math.round(Math.min(40,W/9))+'px Unbounded,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(S.judge.txt,W/2,H-.3*rowH-k*24)}
   S.texts=S.texts.filter(f=>tn-f.at<700);
   for(const f of S.texts){const k=(tn-f.at)/700;ctx.fillStyle=`rgba(200,30,30,${(1-k).toFixed(3)})`;ctx.font='800 24px Unbounded,sans-serif';ctx.textAlign='center';ctx.fillText(f.txt,f.x,f.y-k*40)}
 }
@@ -591,7 +607,7 @@ function genAlong(){
 }
 function startAlong(bpm,t0,sp,tier){
   stopPoll();S=fresh('along',tier);S.cfg={bpm,t0};S.sp=sp||null;S.shape=alongShape(bpm,S.tier);S.bps=bpm/60/S.shape.rb;S.t0=t0;
-  const sc=(now()/1000-t0)*S.bps-.75;S.scroll=sc;S.genRow=Math.ceil(sc)+5;S.started=true;showGame();toast(TIERS[S.tier].label);
+  const sc=(now()/1000-t0)*S.bps-.75;S.scroll=sc;S.genRow=Math.ceil(sc+Math.max(5,S.bps*2.5));S.started=true;showGame();toast(TIERS[S.tier].label);
   if(S.sp)pollT=setInterval(spSync,8000);
 }
 
@@ -654,6 +670,9 @@ $('#file').addEventListener('change',async e=>{
   }catch(err){L.hidden=true;showMsg('That file could not be played. Try an MP3 or M4A song saved on your phone.')}
 });
 function showMsg(m){const L=$('#loading');$('#loadMsg').textContent=m;$('#loadSub').textContent='Tap anywhere to close.';L.hidden=false;L.onclick=()=>{L.hidden=true;L.onclick=null}}
+let busyOn=false;
+function busy(m){busyOn=true;const L=$('#loading');L.onclick=null;$('#loadMsg').textContent=m;$('#loadSub').textContent='Talking to Spotify…';L.hidden=false}
+function unbusy(){busyOn=false;$('#loading').hidden=true}
 
 /* ---------- Spotify ---------- */
 const SP_ID='0fe8059efee6470f94069b4472961b26';
@@ -715,14 +734,21 @@ async function api(path,opt={}){
 async function spNow(){
   const a=now(),d=await api('/me/player/currently-playing'),b=now();
   if(!d||!d.item)return null;
-  return{id:d.item.id,dur:d.item.duration_ms,pos:d.progress_ms||0,at:(a+b)/2,playing:!!d.is_playing};
+  return{id:d.item.id,lid:d.item.linked_from&&d.item.linked_from.id,uri:d.item.uri,name:d.item.name,dur:d.item.duration_ms,pos:d.progress_ms||0,at:(a+b)/2,playing:!!d.is_playing};
+}
+const sameTrack=(st,tr)=>!!st&&!!tr&&(st.id===tr.id||st.lid===tr.id||st.uri===tr.uri||(!!st.name&&st.name===tr.name));
+async function waitPlaying(tr,ms){
+  const end=now()+(ms||7000);let st=null;
+  while(now()<end){try{st=await spNow()}catch(e){if(e.code===403||e.message==='login')throw e}if(sameTrack(st,tr)&&st.playing)return st;await sleep(450)}
+  throw new SpErr(0,'Spotify didn\'t start the song. Make sure the Spotify app is open on your phone, then try again.');
 }
 const spPos=p=>!spSt?0:spSt.playing?spSt.pos+(p-spSt.at):spSt.pos;
 async function spPlay(tr,pos){
   const dv=await api('/me/player/devices'),list=(dv&&dv.devices)||[];
   const d=list.find(x=>x.is_active)||list.find(x=>x.type==='Smartphone')||list[0];
   if(!d)throw new SpErr(404,'NODEV');
-  await api('/me/player/play?device_id='+encodeURIComponent(d.id),{method:'PUT',body:JSON.stringify({uris:[tr.uri],position_ms:Math.max(0,Math.round(pos||0))})});
+  const body=JSON.stringify({uris:[tr.uri],position_ms:Math.max(0,Math.round(pos||0))}),u='/me/player/play?device_id='+encodeURIComponent(d.id);
+  try{await api(u,{method:'PUT',body})}catch(e){if(e.code===403||e.message==='login')throw e;await sleep(800);await api(u,{method:'PUT',body})}
 }
 function spAlign(force){
   if(!S||!S.sp)return;const s=store.sbpm[S.sp.id];if(!s)return;
@@ -732,8 +758,8 @@ function spAlign(force){
 async function spSync(){
   if(!S||!S.sp||S.over||S.paused)return;let st;try{st=await spNow()}catch(e){return}
   if(!S||!S.sp||S.over||S.paused)return;
-  if(!st||st.id!==S.sp.id){finish();return}
-  spSt=st;if(!st.playing){pause(true);return}
+  if(!sameTrack(st,S.sp)){S.mis=(S.mis||0)+1;if(S.mis>=2)finish();return}
+  S.mis=0;spSt=st;if(!st.playing){pause(true);return}
   spAlign(false);
 }
 
@@ -778,7 +804,7 @@ document.querySelector('.tabs').addEventListener('click',e=>{
   document.querySelectorAll('.tabs [data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));
   document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==t);
   spMsg('');
-  if(t==='playlists')loadPlaylists();else if(t==='genres'){const on=document.querySelector('#genres [aria-pressed=true]');loadGenre(on?+on.dataset.g:0)}else{$('#spList').innerHTML='';$('#spMore').hidden=true;$('#spQ').focus()}
+  if(t==='playlists')loadPlaylists();else{const on=document.querySelector('#genres [aria-pressed=true]');loadGenre(on?+on.dataset.g:0)}
 });
 function trackFrom(t){return t&&t.id&&t.uri&&t.type!=='episode'?{id:t.id,uri:t.uri,name:t.name,artist:(t.artists||[]).map(a=>a.name).join(', '),img:((t.album&&t.album.images)||[]).slice(-1)[0],big:((t.album&&t.album.images)||[])[0],dur:t.duration_ms}:null}
 function renderTracks(append){
@@ -801,10 +827,14 @@ function loadGenre(i){
   listMode='genre';loadList(()=>runSearch(GENRES[i].q,0));
 }
 $('#genres').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b){spMsg('');loadGenre(+b.dataset.g)}});
-$('#spForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#spQ').value.trim();if(!q)return;spMsg('');listMode='search';loadList(()=>runSearch(q,0))});
+$('#spForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#spQ').value.trim();if(!q)return;spMsg('');$('#spQ').blur();
+  document.querySelectorAll('#genres button').forEach(b=>b.setAttribute('aria-pressed','false'));
+  document.querySelectorAll('.tabs [data-tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab==='genres'));
+  document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!=='genres');$('#plHead').innerHTML='';
+  listMode='search';loadList(()=>runSearch(q,0))});
 $('#spMore').addEventListener('click',()=>{if(listNext){const f=listNext;loadList(f,true)}});
 async function loadPlaylists(){
-  listMode='playlists';$('#spMore').hidden=true;$('#plHead').innerHTML='';
+  document.querySelectorAll('[data-panel]').forEach(p=>p.hidden=true);listMode='playlists';$('#spMore').hidden=true;$('#plHead').innerHTML='';
   if(!tok.s||!tok.s.includes('playlist-read-private')){
     $('#spList').innerHTML='<li class="note">Keyfall needs one more permission to see your playlists.</li>';
     $('#plHead').innerHTML='<button class="btn" id="reconn">Reconnect Spotify</button>';$('#reconn').onclick=()=>spLogin();return;
@@ -828,8 +858,26 @@ $('#spList').addEventListener('click',e=>{
 });
 
 /* ---------- pre-song preview sheet ---------- */
-let PRE=null,preTimers=[];
-function closeSheets(){$('#pre').hidden=true;$('#along').hidden=true;preTimers.forEach(clearTimeout);preTimers=[]}
+let PRE=null,preTimers=[],prevOn=false,prevSrc=null,prevT=0;
+function stopPreview(silent){
+  preTimers.forEach(clearTimeout);preTimers=[];clearTimeout(prevT);
+  if(prevSrc){try{prevSrc.stop()}catch(e){}prevSrc=null}
+  if(prevOn&&PRE&&PRE.k==='sp'&&!silent)api('/me/player/pause',{method:'PUT'}).catch(()=>{});
+  prevOn=false;$('#prevBtn').textContent='▶ Play preview';
+}
+function closeSheets(){stopPreview(true);$('#pre').hidden=true;$('#along').hidden=true}
+$('#prevBtn').addEventListener('click',async()=>{
+  if(!PRE)return;ensureAudio();
+  if(prevOn){stopPreview();return}
+  const it=PRE;prevOn=true;$('#prevBtn').textContent='■ Stop preview';
+  if(it.k==='song'){let t=0;SONGS[it.i].seq.slice(0,16).forEach(n=>{preTimers.push(setTimeout(()=>note(n.m,1.2),t));t+=330*n.d});preTimers.push(setTimeout(()=>stopPreview(true),t+600))}
+  else if(it.k==='file'){const src=ac.createBufferSource();src.buffer=it.R.buf;src.connect(ac.destination);src.start(0,it.R.dur*.3,20);prevSrc=src;src.onended=()=>{if(prevSrc===src)stopPreview(true)}}
+  else{
+    $('#prevBtn').textContent='Starting preview…';
+    try{await spPlay(it.tr,(it.tr.dur||0)*.35);if(PRE!==it||!prevOn)return;$('#prevBtn').textContent='■ Stop preview';prevT=setTimeout(()=>{if(PRE===it&&prevOn)stopPreview()},25000)}
+    catch(err){prevOn=false;$('#prevBtn').textContent='▶ Play preview';preStatus(spErrText(err))}
+  }
+});
 function preStatus(m){$('#preStatus').textContent=m||''}
 function renderLevels(bestKey,enabled){
   $('#preLv').innerHTML=TK.map(t=>{const b=bestKey?store.best[bestKey+'|'+t]:null;return `<button data-t="${t}" ${enabled?'':'disabled'}><span><b>${TIERS[t].label}</b><small>${TIERS[t].desc}</small></span><span style="display:grid;justify-items:end;gap:2px"><span class="icons">${icons(b?b.stars:0,b?b.crowns:0)}</span><small>${b&&b.score?'Best '+b.score:''}</small></span></button>`}).join('');
@@ -840,7 +888,6 @@ function openPre(item){
   if(item.k==='song'){
     const s=SONGS[item.i];cov.innerHTML=NOTE_SVG;$('#preName').textContent=s.name;$('#preSub').textContent=s.by;
     chips.push(s.seq.length+' tiles','Built-in piano');renderLevels(s.id,true);
-    let t=0;s.seq.slice(0,10).forEach(n=>{preTimers.push(setTimeout(()=>note(n.m,1.2),t));t+=360*n.d});
   }else if(item.k==='file'){
     cov.innerHTML=NOTE_SVG;$('#preName').textContent=item.name;$('#preSub').textContent='Song file from your phone';
     chips.push('About '+item.R.bpm+' BPM',fmtTime(item.R.dur*1000));renderLevels(null,true);
@@ -854,28 +901,28 @@ function openPre(item){
       else preStatus('Couldn\'t find this song\'s tempo. Pick a level, then tap along to the beat to set it. Keyfall remembers it after that.');
       renderLevels('sp:'+tr.id,true);
     });
-    spPlay(tr,(tr.dur||0)*.35).then(()=>{if(PRE===item)$('#preChips').insertAdjacentHTML('beforeend','<span>Preview playing</span>')}).catch(err=>{if(PRE===item)preStatus(spErrText(err))});
   }
   $('#preChips').innerHTML=chips.map(c=>`<span>${esc(c)}</span>`).join('');
   $('#pre').hidden=false;$('#pre').scrollTop=0;
 }
-$('#preBack').addEventListener('click',()=>{const it=PRE;closeSheets();PRE=null;if(it&&it.k==='sp')api('/me/player/pause',{method:'PUT'}).catch(()=>{})});
+$('#preBack').addEventListener('click',()=>{stopPreview();closeSheets();PRE=null});
 $('#preLv').addEventListener('click',e=>{
-  const b=e.target.closest('[data-t]');if(!b||!PRE)return;const tier=b.dataset.t;store.tier=tier;save();
+  const b=e.target.closest('[data-t]');if(!b||!PRE||busyOn)return;const tier=b.dataset.t;store.tier=tier;save();stopPreview(true);
   if(PRE.k==='song')startSong(PRE.i,tier);
   else if(PRE.k==='file')startFile(PRE.R,PRE.name,tier);
   else{const s=store.sbpm[PRE.tr.id];if(s&&s.bpm)spStart(PRE.tr,tier);else openAlong(PRE.tr,tier)}
 });
 async function spStart(tr,tier){
-  stopPoll();preStatus('Starting the song…');
+  if(busyOn)return;stopPoll();stopPreview(true);busy('Starting '+tr.name);
   try{
-    await spPlay(tr,0);await sleep(900);
-    const st=await spNow();if(!st||st.id!==tr.id)throw new SpErr(0,'Spotify didn\'t start the song. Try again.');
-    spSt=st;const s=store.sbpm[tr.id],beat=60000/s.bpm;
+    await spPlay(tr,0);
+    const st=await waitPlaying(tr,8000);
+    spSt=st;const s=store.sbpm[tr.id],beat=60000/s.bpm;unbusy();
     startAlong(s.bpm,now()/1000-mod(spPos(now())-(s.phase||0),beat)/1000,Object.assign({},tr,{dur:st.dur||tr.dur}),tier);
   }catch(err){
-    if(S&&!$('#game').hidden)quit();
-    if(!$('#pre').hidden)preStatus(spErrText(err));else showMsg(spErrText(err));
+    unbusy();const m=spErrText(err);
+    if(!$('#game').hidden&&S){$('#rErr').textContent=m;$('#rErr').hidden=false;$('#result').hidden=false}
+    else if(!$('#pre').hidden)preStatus(m);else showMsg(m);
   }
 }
 
@@ -886,7 +933,7 @@ function padUI(){const b=bpmFromTaps();$('#bpm').textContent=taps.length>=2?Math
 function tierSeg(){$('#tapTier').innerHTML=TK.map(t=>`<button data-t="${t}" aria-pressed="${t===ALTIER}">${TIERS[t].label}</button>`).join('')}
 $('#tapTier').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){ALTIER=b.dataset.t;tierSeg()}});
 function openAlong(tr,tier){
-  closeSheets();ALT=tr||null;ALTIER=tier||store.tier;taps=[];padUI();tierSeg();spMsg('','#alongErr');
+  closeSheets();if(tr)preStatus('');ALT=tr||null;ALTIER=tier||store.tier;taps=[];padUI();tierSeg();spMsg('','#alongErr');
   $('#alongSteps').hidden=!!tr;$('#alongTitle').textContent=tr?tr.name:'Play along';
   if(tr){$('#padHint').textContent='Tap on the beat (0/4)';
     if(!spSt||spSt.id!==tr.id)spPlay(tr,0).catch(err=>spMsg(spErrText(err),'#alongErr'));
